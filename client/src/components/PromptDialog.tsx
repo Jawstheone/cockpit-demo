@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Modal } from '../config/Modal';
+import { tr } from '../i18n';
 
 /** Prompt genere par le serveur, a copier ou telecharger pour Claude Code (onglets Snyk et TNR). */
 export function PromptDialog<T extends { text: string; filename: string }>({
@@ -68,19 +69,19 @@ export function PromptDialog<T extends { text: string; filename: string }>({
       footer={
         <>
           <button type="button" className="btn btn--ghost" onClick={onClose}>
-            Fermer
+            {tr('Fermer', 'Close')}
           </button>
           <button type="button" className="btn" onClick={download} disabled={!prompt}>
-            Télécharger .md
+            {tr('Télécharger .md', 'Download .md')}
           </button>
           <button type="button" className="btn btn--primary" onClick={copy} disabled={!prompt}>
-            {copied ? 'Copié ✓' : 'Copier'}
+            {copied ? tr('Copié ✓', 'Copied ✓') : tr('Copier', 'Copy')}
           </button>
         </>
       }
     >
       {error && <div className="banner banner--error">{error}</div>}
-      {!prompt && !error && <p className="empty">Génération…</p>}
+      {!prompt && !error && <p className="empty">{tr('Génération…', 'Generating…')}</p>}
       {prompt && (
         <>
           {intro(prompt)}

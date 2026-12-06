@@ -1,16 +1,17 @@
 import type { BrandStatus } from '../types';
+import { tr } from '../i18n';
 
-export const STATUS_LABEL: Record<BrandStatus, string> = {
-  pending: 'En attente',
-  triggering: 'Déclenchement',
-  queued: 'En file',
-  deploying: 'Déploiement',
-  deployed: 'Déployé',
-  checking: 'Vérification',
+export const statusLabel = (): Record<BrandStatus, string> => ({
+  pending: tr('En attente', 'Pending'),
+  triggering: tr('Déclenchement', 'Triggering'),
+  queued: tr('En file', 'Queued'),
+  deploying: tr('Déploiement', 'Deploying'),
+  deployed: tr('Déployé', 'Deployed'),
+  checking: tr('Vérification', 'Checking'),
   up: 'UP',
-  failed: 'Échec',
-  skipped: 'Ignoré',
-};
+  failed: tr('Échec', 'Failed'),
+  skipped: tr('Ignoré', 'Skipped'),
+});
 
 const TONE: Record<BrandStatus, string> = {
   pending: 'idle',
@@ -31,24 +32,24 @@ export function StatusPill({ status }: { status: BrandStatus }) {
     <span className={`pill pill--${TONE[status]}`}>
       {BUSY.includes(status) && <span className="pill__spinner" aria-hidden />}
       {status === 'up' && <span className="pill__dot" aria-hidden />}
-      {STATUS_LABEL[status]}
+      {statusLabel()[status]}
     </span>
   );
 }
 
 /** Stepper 4 etapes : declenchement, deploiement, health check, UP. */
-const STEPS: { key: string; label: string; reached: BrandStatus[] }[] = [
-  { key: 'trigger', label: 'Déclenché', reached: ['queued', 'deploying', 'deployed', 'checking', 'up'] },
-  { key: 'deploy', label: 'Déployé', reached: ['deployed', 'checking', 'up'] },
-  { key: 'check', label: 'Vérifié', reached: ['up'] },
+const steps = (): { key: string; label: string; reached: BrandStatus[] }[] => [
+  { key: 'trigger', label: tr('Déclenché', 'Triggered'), reached: ['queued', 'deploying', 'deployed', 'checking', 'up'] },
+  { key: 'deploy', label: tr('Déployé', 'Deployed'), reached: ['deployed', 'checking', 'up'] },
+  { key: 'check', label: tr('Vérifié', 'Checked'), reached: ['up'] },
 ];
 
 export function Stepper({ status }: { status: BrandStatus }) {
   if (status === 'skipped') return <span className="stepper stepper--empty">—</span>;
   const failed = status === 'failed';
   return (
-    <span className="stepper" role="img" aria-label={STATUS_LABEL[status]}>
-      {STEPS.map((step) => {
+    <span className="stepper" role="img" aria-label={statusLabel()[status]}>
+      {steps().map((step) => {
         const done = step.reached.includes(status);
         const active =
           !done &&

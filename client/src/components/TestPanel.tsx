@@ -1,4 +1,5 @@
 import type { BrandRow } from '../types';
+import { tr } from '../i18n';
 
 interface Props {
   rows: BrandRow[];
@@ -37,13 +38,13 @@ export function TestPanel({
   return (
     <section className="card card--test">
       <header className="card__head">
-        <h2>Tester les sites</h2>
+        <h2>{tr('Tester les sites', 'Test the sites')}</h2>
         <span className="muted small">
-          {testable.length}/{withUrl.length} site{withUrl.length > 1 ? 's' : ''} en pré-prod
+          {testable.length}/{withUrl.length} site{withUrl.length > 1 ? 's' : ''} {tr('en pré-prod', 'in pre-prod')}
           {version && (
             <>
               {' '}
-              sur <span className="mono">{version}</span>
+              {tr('sur', 'on')} <span className="mono">{version}</span>
             </>
           )}
         </span>
@@ -56,17 +57,19 @@ export function TestPanel({
           onClick={() => onOpenAll(urls)}
           disabled={!urls.length}
         >
-          Ouvrir {urls.length} site{urls.length > 1 ? 's' : ''} en navigation privée
+          {urls.length > 1
+            ? tr(`Ouvrir ${urls.length} sites en navigation privée`, `Open ${urls.length} sites in a private window`)
+            : tr(`Ouvrir ${urls.length} site en navigation privée`, `Open ${urls.length} site in a private window`)}
         </button>
         <button type="button" className="btn" onClick={onCheckAll} disabled={checking}>
-          {checking ? 'Vérification…' : 'Vérifier que tout répond'}
+          {checking ? tr('Vérification…', 'Checking…') : tr('Vérifier que tout répond', 'Check that everything responds')}
         </button>
       </div>
 
       {!browserOk && (
         <p className="warn-inline">
-          Aucun navigateur Chromium détecté sur cette machine : renseigne
-          <code> privateBrowser.executablePath </code> dans <code>config/brands.json</code>.
+          {tr('Aucun navigateur Chromium détecté sur cette machine : renseigne', 'No Chromium browser detected on this machine: set')}
+          <code> privateBrowser.executablePath </code> {tr('dans', 'in')} <code>config/brands.json</code>.
         </p>
       )}
 
@@ -91,7 +94,7 @@ export function TestPanel({
                   {health.ok ? `HTTP ${health.status}` : (health.error ?? `HTTP ${health.status}`)}
                 </span>
               )}
-              {!ok && !health && <span className="tag tag--warn">pas à jour</span>}
+              {!ok && !health && <span className="tag tag--warn">{tr('pas à jour', 'not up to date')}</span>}
             </li>
           );
         })}

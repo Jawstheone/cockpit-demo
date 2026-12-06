@@ -10,6 +10,7 @@ import { HomePage } from './home/HomePage';
 import { HealthPage } from './health/HealthPage';
 import { SnykPage } from './snyk/SnykPage';
 import { TnrPage } from './tnr/TnrPage';
+import { lang, locale, setLang, tr } from './i18n';
 
 type Tab = 'home' | 'release' | 'config' | 'health' | 'tnr' | 'snyk';
 const TABS: Tab[] = ['release', 'config', 'health', 'tnr', 'snyk'];
@@ -146,15 +147,16 @@ export default function App() {
     setMessage: (m: string | null) => void,
   ) => {
     setMessage(null);
-    if (!urls.length) return setMessage('Aucune URL à ouvrir.');
+    if (!urls.length) return setMessage(tr('Aucune URL à ouvrir.', 'No URL to open.'));
     try {
       const result = await api.openPrivate(urls, mode);
       setMessage(
         result.ok
-          ? `${urls.length} onglet(s) ouverts dans ${result.browser}${
-              mode === 'normal' ? ' (session normale)' : ' (navigation privée)'
-            }.`
-          : (result.reason ?? 'Ouverture impossible.'),
+          ? tr(
+              `${urls.length} onglet(s) ouverts dans ${result.browser}${mode === 'normal' ? ' (session normale)' : ' (navigation privée)'}.`,
+              `${urls.length} tab${urls.length > 1 ? 's' : ''} opened in ${result.browser}${mode === 'normal' ? ' (normal session)' : ' (private window)'}.`,
+            )
+          : (result.reason ?? tr('Ouverture impossible.', 'Could not open.')),
       );
     } catch (err) {
       setMessage((err as Error).message);
@@ -175,8 +177,11 @@ export default function App() {
       const ko = results.filter((r) => !r.ok).length;
       setSwapNotice(
         ko === 0
-          ? `Les ${results.length} sites de production répondent.`
-          : `${ko} site(s) de production ne répondent pas — détail sur chaque ligne.`,
+          ? tr(`Les ${results.length} sites de production répondent.`, `All ${results.length} production sites respond.`)
+          : tr(
+              `${ko} site(s) de production ne répondent pas — détail sur chaque ligne.`,
+              ko > 1 ? `${ko} production sites do not respond — details on each row.` : `${ko} production site does not respond — details on its row.`,
+            ),
       );
     } catch (err) {
       setSwapNotice((err as Error).message);
@@ -194,8 +199,11 @@ export default function App() {
       const ko = results.filter((r) => !r.ok).length;
       setNotice(
         ko === 0
-          ? `Les ${results.length} sites répondent.`
-          : `${ko} site(s) ne répondent pas — détail sur chaque ligne.`,
+          ? tr(`Les ${results.length} sites répondent.`, `All ${results.length} sites respond.`)
+          : tr(
+              `${ko} site(s) ne répondent pas — détail sur chaque ligne.`,
+              ko > 1 ? `${ko} sites do not respond — details on each row.` : `${ko} site does not respond — details on its row.`,
+            ),
       );
     } catch (err) {
       setNotice((err as Error).message);
@@ -210,7 +218,15 @@ export default function App() {
     <div className="app">
       {status?.demo && (
         <p className="demo-strip" role="note">
-          <strong>Démo</strong> : données fictives, aucune action réelle. Vos actions ne sont visibles que par vous.{' '}
+          {lang() === 'en' ? (
+            <>
+              <strong>Demo</strong>: fictitious data, no real action. Your actions are visible only to you.
+            </>
+          ) : (
+            <>
+              <strong>Démo</strong> : données fictives, aucune action réelle. Vos actions ne sont visibles que par vous.
+            </>
+          )}{' '}
           <button
             type="button"
             className="demo-strip__reset"
@@ -221,7 +237,7 @@ export default function App() {
                 .finally(() => window.location.reload());
             }}
           >
-            Réinitialiser ma démo
+            {tr('Réinitialiser ma démo', 'Reset my demo')}
           </button>
         </p>
       )}
@@ -231,7 +247,7 @@ export default function App() {
             {/* Le logo ramene a l'accueil ("/#"). */}
             <a
               href="#"
-              title="Accueil"
+              title={tr('Accueil', 'Home')}
               aria-current={tab === 'home' ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault();
@@ -241,16 +257,16 @@ export default function App() {
               {/* Theme sombre par defaut : texte du logo en clair ; theme clair : logo d'origine. */}
               <picture>
                 <source srcSet="/cockpit-logo.png" media="(prefers-color-scheme: light)" />
-                <img src="/cockpit-logo-dark.png" alt="Cockpit, accueil" width={123} height={40} />
+                <img src="/cockpit-logo-dark.png" alt={tr('Cockpit, accueil', 'Cockpit, home')} width={123} height={40} />
               </picture>
             </a>
           </h1>
           <span className="muted small">
             {!status ? '…' : status.demo ? null : `${status.org} / ${status.project}`}
-            {status?.mock && <span className="tag tag--mock">{status.demo ? 'DÉMO' : 'MOCK'}</span>}
+            {status?.mock && <span className="tag tag--mock">{status.demo ? tr('DÉMO', 'DEMO') : 'MOCK'}</span>}
           </span>
         </div>
-        <nav className="tabs" aria-label="Sections">
+        <nav className="tabs" aria-label={tr('Sections', 'Sections')}>
           <button type="button" className={`tabs__item ${tab === 'release' ? 'is-on' : ''}`} onClick={() => setTab('release')}>
             Release
           </button>
@@ -268,6 +284,13 @@ export default function App() {
           </button>
         </nav>
         <div className="topbar__actions">
+          <div className="lang-switch" role="group" aria-label={tr('Langue', 'Language')}>
+            {(['fr', 'en'] as const).map((l) => (
+              <button key={l} type="button" className={`lang-switch__item ${lang() === l ? 'is-on' : ''}`} aria-pressed={lang() === l} onClick={() => setLang(l)}>
+                {l.toUpperCase()}
+              </button>
+            ))}
+          </div>
           {tab === 'release' && (
             <button
               type="button"
@@ -275,7 +298,7 @@ export default function App() {
               onClick={() => loadCatalog(true)}
               disabled={refreshing || running}
             >
-              {refreshing ? 'Actualisation…' : 'Actualiser'}
+              {refreshing ? tr('Actualisation…', 'Refreshing…') : tr('Actualiser', 'Refresh')}
             </button>
           )}
         </div>
@@ -316,50 +339,54 @@ export default function App() {
         {run?.restored && (
           <div className={`banner ${run.interrupted ? 'banner--warn' : 'banner--info'}`}>
             <strong>
-              Livraison du{' '}
-              {new Date(run.startedAt).toLocaleString('fr-FR', {
-                day: '2-digit',
-                month: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}{' '}
-              en {run.version}, restaurée
+              {(() => {
+                const when = new Date(run.startedAt).toLocaleString(locale(), {
+                  day: '2-digit',
+                  month: '2-digit',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                });
+                return tr(`Livraison du ${when} en ${run.version}, restaurée`, `Release of ${when} on ${run.version}, restored`);
+              })()}
             </strong>
             <span>
               {run.interrupted
-                ? 'Le serveur a été arrêté pendant le suivi : les statuts non terminés sont marqués en échec, mais les déploiements Azure ont continué. Vérifie sur Azure avant de conclure.'
-                : 'Résultat de la session précédente.'}
+                ? tr(
+                    'Le serveur a été arrêté pendant le suivi : les statuts non terminés sont marqués en échec, mais les déploiements Azure ont continué. Vérifie sur Azure avant de conclure.',
+                    'The server was stopped during tracking: unfinished statuses are marked as failed, but the Azure deployments kept going. Check in Azure before concluding.',
+                  )
+                : tr('Résultat de la session précédente.', 'Result of the previous session.')}
             </span>
           </div>
         )}
 
         {run?.approvalWarning && (
           <div className="banner banner--approval">
-            <strong>Approbation prod en attente ×{run.approvalWarning.count}</strong>
+            <strong>{tr('Approbation prod en attente', 'Prod approval pending')} ×{run.approvalWarning.count}</strong>
             <span>{run.approvalWarning.message}</span>
           </div>
         )}
 
         <section className="card">
           <header className="card__head">
-            <h2>Version à livrer en pré-prod</h2>
+            <h2>{tr('Version à livrer en pré-prod', 'Version to deploy to pre-prod')}</h2>
             {catalog && (
               <span className="muted small">
                 {catalog.prod.version ? (
                   <>
-                    en prod : <strong className="mono">{catalog.prod.version}</strong>
-                    <span className="prod-note"> (non livrable)</span>
+                    {tr('en prod :', 'in prod:')} <strong className="mono">{catalog.prod.version}</strong>
+                    <span className="prod-note"> {tr('(non livrable)', '(not deployable)')}</span>
                   </>
                 ) : catalog.prod.versions.length > 1 ? (
-                  <span className="ko">prod hétérogène : {catalog.prod.versions.join(', ')}</span>
+                  <span className="ko">{tr('prod hétérogène :', 'mixed prod:')} {catalog.prod.versions.join(', ')}</span>
                 ) : null}
-                {' · maj '}
-                {new Date(catalog.generatedAt).toLocaleTimeString('fr-FR')}
+                {tr(' · maj ', ' · updated ')}
+                {new Date(catalog.generatedAt).toLocaleTimeString(locale())}
               </span>
             )}
           </header>
 
-          {loading && <p className="empty">Lecture des releases Azure DevOps…</p>}
+          {loading && <p className="empty">{tr('Lecture des releases Azure DevOps…', 'Reading Azure DevOps releases…')}</p>}
           {catalog && (
             <VersionPicker
               catalog={catalog}
@@ -374,16 +401,35 @@ export default function App() {
             <p className={`verdict ${allDelivered ? 'verdict--ok' : 'verdict--todo'}`}>
               {allDelivered ? (
                 <>
-                  <span className="verdict__badge">Déjà livré</span>
-                  Les {upToDate} brands sont en <span className="mono">{selected.version}</span> en
-                  pré-prod. Rien à faire — les sites sont prêts à être testés.
+                  <span className="verdict__badge">{tr('Déjà livré', 'Already deployed')}</span>
+                  {lang() === 'en' ? (
+                    <>
+                      All {upToDate} brands are on <span className="mono">{selected.version}</span> in pre-prod. Nothing to do — the sites are
+                      ready to be tested.
+                    </>
+                  ) : (
+                    <>
+                      Les {upToDate} brands sont en <span className="mono">{selected.version}</span> en
+                      pré-prod. Rien à faire — les sites sont prêts à être testés.
+                    </>
+                  )}
                 </>
               ) : (
                 <>
-                  <span className="verdict__badge">À livrer</span>
-                  {toDeploy} brand{toDeploy > 1 ? 's' : ''} sur {rows.length} {toDeploy > 1 ? 'ne sont' : "n'est"}{' '}
-                  pas encore en <span className="mono">{selected.version}</span>.
-                  {upToDate > 0 && ` ${upToDate} déjà à jour.`}
+                  <span className="verdict__badge">{tr('À livrer', 'To deploy')}</span>
+                  {lang() === 'en' ? (
+                    <>
+                      {toDeploy} brand{toDeploy > 1 ? 's' : ''} out of {rows.length} {toDeploy > 1 ? 'are' : 'is'} not yet on{' '}
+                      <span className="mono">{selected.version}</span>.
+                      {upToDate > 0 && ` ${upToDate} already up to date.`}
+                    </>
+                  ) : (
+                    <>
+                      {toDeploy} brand{toDeploy > 1 ? 's' : ''} sur {rows.length} {toDeploy > 1 ? 'ne sont' : "n'est"}{' '}
+                      pas encore en <span className="mono">{selected.version}</span>.
+                      {upToDate > 0 && ` ${upToDate} déjà à jour.`}
+                    </>
+                  )}
                 </>
               )}
             </p>
@@ -395,7 +441,7 @@ export default function App() {
             <header className="card__head">
               <h2>Brands</h2>
               <span className="muted small">
-                stage pré-prod : <code>{status?.stages.preprod}</code>
+                {tr('stage pré-prod :', 'pre-prod stage:')} <code>{status?.stages.preprod}</code>
               </span>
             </header>
             <BrandTable rows={rows} onOpenOne={openOne} />
@@ -436,13 +482,13 @@ export default function App() {
               <span className="mono strong">{selected.version}</span>
               <span className="muted">
                 {allDelivered
-                  ? `déjà en pré-prod sur ${upToDate} brands`
-                  : `${toDeploy} brand${toDeploy > 1 ? 's' : ''} à livrer`}
-                {selected.missingIn.length > 0 && ` · ${selected.missingIn.length} sans cette version`}
+                  ? tr(`déjà en pré-prod sur ${upToDate} brands`, `already in pre-prod on ${upToDate} brands`)
+                  : tr(`${toDeploy} brand${toDeploy > 1 ? 's' : ''} à livrer`, `${toDeploy} brand${toDeploy > 1 ? 's' : ''} to deploy`)}
+                {selected.missingIn.length > 0 && tr(` · ${selected.missingIn.length} sans cette version`, ` · ${selected.missingIn.length} without this version`)}
               </span>
             </>
           ) : (
-            <span className="muted">Aucune version sélectionnée</span>
+            <span className="muted">{tr('Aucune version sélectionnée', 'No version selected')}</span>
           )}
           {run && run.state !== 'idle' && <RunSummary run={run} />}
         </div>
@@ -450,7 +496,7 @@ export default function App() {
         <div className="actionbar__buttons">
           {running && (
             <button type="button" className="btn btn--ghost" onClick={() => api.abort()}>
-              Arrêter le suivi
+              {tr('Arrêter le suivi', 'Stop tracking')}
             </button>
           )}
           <button
@@ -460,15 +506,18 @@ export default function App() {
             disabled={!selected || running || blockingIssues.length > 0}
             title={
               allDelivered
-                ? 'Tout est déjà en pré-prod dans cette version — relancer forcera un redéploiement'
+                ? tr(
+                    'Tout est déjà en pré-prod dans cette version — relancer forcera un redéploiement',
+                    'Everything is already in pre-prod on this version — running again will force a redeployment',
+                  )
                 : undefined
             }
           >
             {running
-              ? 'Livraison en cours…'
+              ? tr('Livraison en cours…', 'Deploying…')
               : allDelivered
-                ? 'Re-livrer quand même'
-                : `Livrer la pré-prod${toDeploy ? ` (${toDeploy})` : ''}`}
+                ? tr('Re-livrer quand même', 'Deploy again anyway')
+                : `${tr('Livrer la pré-prod', 'Deploy to pre-prod')}${toDeploy ? ` (${toDeploy})` : ''}`}
           </button>
         </div>
       </footer>
@@ -485,8 +534,8 @@ function RunSummary({ run }: { run: Run }) {
   const tone = run.state === 'running' ? 'busy' : failed ? 'ko' : 'ok';
   return (
     <span className={`runsum runsum--${tone}`}>
-      {run.state === 'running' ? 'En cours' : 'Terminé'} · {up}/{total} UP
-      {failed > 0 && ` · ${failed} en échec`}
+      {run.state === 'running' ? tr('En cours', 'Running') : tr('Terminé', 'Finished')} · {up}/{total} UP
+      {failed > 0 && tr(` · ${failed} en échec`, ` · ${failed} failed`)}
     </span>
   );
 }

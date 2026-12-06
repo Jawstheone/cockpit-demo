@@ -1,18 +1,19 @@
 import type { BrandRow, DerivedState } from '../types';
 import { safeHref } from '../safeUrl';
 import { StatusPill, Stepper } from './StatusPill';
+import { tr } from '../i18n';
 
 interface Props {
   rows: BrandRow[];
   onOpenOne: (url: string) => void;
 }
 
-const DERIVED_LABEL: Record<DerivedState, string> = {
-  'up-to-date': 'À jour',
-  'to-deploy': 'À livrer',
-  absent: 'Version absente',
-  error: 'Erreur',
-};
+const derivedLabel = (): Record<DerivedState, string> => ({
+  'up-to-date': tr('À jour', 'Up to date'),
+  'to-deploy': tr('À livrer', 'To deploy'),
+  absent: tr('Version absente', 'Version missing'),
+  error: tr('Erreur', 'Error'),
+});
 
 const DERIVED_TONE: Record<DerivedState, string> = {
   'up-to-date': 'ok',
@@ -35,11 +36,11 @@ export function BrandTable({ rows, onOpenOne }: Props) {
           <tr>
             <th>Brand</th>
             <th>Prod</th>
-            <th>Pré-prod actuelle</th>
-            <th>Cible</th>
-            <th>État</th>
-            <th>Détail</th>
-            <th aria-label="Actions" />
+            <th>{tr('Pré-prod actuelle', 'Current pre-prod')}</th>
+            <th>{tr('Cible', 'Target')}</th>
+            <th>{tr('État', 'Status')}</th>
+            <th>{tr('Détail', 'Details')}</th>
+            <th aria-label={tr('Actions', 'Actions')} />
           </tr>
         </thead>
         <tbody>
@@ -91,9 +92,9 @@ export function BrandTable({ rows, onOpenOne }: Props) {
 
                 <td className="mono">
                   {brand.error ? (
-                    <span className="tag tag--ko">erreur</span>
+                    <span className="tag tag--ko">{tr('erreur', 'error')}</span>
                   ) : !target ? (
-                    <span className="tag tag--warn">absente</span>
+                    <span className="tag tag--warn">{tr('absente', 'missing')}</span>
                   ) : (
                     <span className="target">
                       <span className={derived === 'up-to-date' ? 'muted' : 'strong'}>{target}</span>
@@ -112,7 +113,10 @@ export function BrandTable({ rows, onOpenOne }: Props) {
                           {candidate.releaseCount > 1 && (
                             <span
                               className="target__dupe"
-                              title={`${candidate.releaseCount} releases portent ce numéro de build — la plus récente est ciblée`}
+                              title={tr(
+                                `${candidate.releaseCount} releases portent ce numéro de build — la plus récente est ciblée`,
+                                `${candidate.releaseCount} releases share this build number — the most recent one is targeted`,
+                              )}
                             >
                               +{candidate.releaseCount - 1}
                             </span>
@@ -132,7 +136,7 @@ export function BrandTable({ rows, onOpenOne }: Props) {
                   ) : (
                     <span className={`pill pill--${DERIVED_TONE[derived]}`}>
                       {derived === 'up-to-date' && <span className="pill__dot" aria-hidden />}
-                      {DERIVED_LABEL[derived]}
+                      {derivedLabel()[derived]}
                     </span>
                   )}
                 </td>
@@ -144,10 +148,10 @@ export function BrandTable({ rows, onOpenOne }: Props) {
                     <span className="muted">{run.message}</span>
                   ) : health ? (
                     <span className={health.ok ? 'ok-text' : 'ko'}>
-                      {health.ok ? `Site UP (HTTP ${health.status})` : `Injoignable : ${health.error ?? health.status}`}
+                      {health.ok ? tr(`Site UP (HTTP ${health.status})`, `Site up (HTTP ${health.status})`) : tr(`Injoignable : ${health.error ?? health.status}`, `Unreachable: ${health.error ?? health.status}`)}
                     </span>
                   ) : derived === 'up-to-date' ? (
-                    <span className="muted">Pré-prod déjà en {brand.preprodVersion}</span>
+                    <span className="muted">{tr(`Pré-prod déjà en ${brand.preprodVersion}`, `Pre-prod already on ${brand.preprodVersion}`)}</span>
                   ) : (
                     <span className="muted">—</span>
                   )}
@@ -171,9 +175,9 @@ export function BrandTable({ rows, onOpenOne }: Props) {
                         run?.status === 'up' || derived === 'up-to-date' ? 'btn--primary' : 'btn--ghost'
                       }`}
                       onClick={() => onOpenOne(brand.url!)}
-                      title={`Ouvrir ${brand.url} en navigation privée`}
+                      title={tr(`Ouvrir ${brand.url} en navigation privée`, `Open ${brand.url} in a private window`)}
                     >
-                      Tester
+                      {tr('Tester', 'Test')}
                     </button>
                   )}
                 </td>

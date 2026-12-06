@@ -1,4 +1,5 @@
 import type { BrandRow } from '../types';
+import { lang, tr } from '../i18n';
 
 interface Props {
   rows: BrandRow[];
@@ -41,16 +42,16 @@ export function SwapPanel({
   return (
     <section className={`card card--swap ${allSwapped ? 'card--swap-done' : ''}`}>
       <header className="card__head">
-        <h2>Mise en production</h2>
+        <h2>{tr('Mise en production', 'Production swap')}</h2>
         <span className="muted small">
           {allSwapped ? (
             <>
-              {swapped.length}/{rows.length} en prod sur <span className="mono">{version}</span>
+              {swapped.length}/{rows.length} {tr('en prod sur', 'in prod on')} <span className="mono">{version}</span>
             </>
           ) : (
             <>
-              prod en <span className="mono">{prodVersion ?? '—'}</span> · {toSwap.length} swap
-              {toSwap.length > 1 ? 's' : ''} à faire
+              {tr('prod en', 'prod on')} <span className="mono">{prodVersion ?? '—'}</span> · {toSwap.length} swap
+              {toSwap.length > 1 ? 's' : ''} {tr('à faire', 'to do')}
             </>
           )}
         </span>
@@ -58,10 +59,24 @@ export function SwapPanel({
 
       <p className="swap-note">
         {allSwapped ? (
+          lang() === 'en' ? (
+            <>
+              The swap is done on every up-to-date brand. Production still needs to be validated —
+              the links below open the sites in a private window. Cockpit{' '}
+              <strong>triggered nothing</strong>: this switch was made in Azure.
+            </>
+          ) : (
+            <>
+              Le swap est fait sur toutes les brands à jour. Il reste à valider la production —
+              les liens ci-dessous ouvrent les sites en navigation privée. Cockpit{' '}
+              <strong>n'a rien déclenché</strong> : cette bascule a été faite dans Azure.
+            </>
+          )
+        ) : lang() === 'en' ? (
           <>
-            Le swap est fait sur toutes les brands à jour. Il reste à valider la production —
-            les liens ci-dessous ouvrent les sites en navigation privée. Cockpit{' '}
-            <strong>n'a rien déclenché</strong> : cette bascule a été faite dans Azure.
+            Cockpit <strong>does not trigger</strong> the swap and approves nothing. The button opens
+            the Azure pages in your normal session — you trigger it yourself, as before, but without
+            searching for the 7 pipelines one by one.
           </>
         ) : (
           <>
@@ -79,7 +94,9 @@ export function SwapPanel({
           onClick={() => onOpenNormal(releasePages)}
           disabled={!releasePages.length}
         >
-          Ouvrir {releasePages.length} page{releasePages.length > 1 ? 's' : ''} de release Azure
+          {releasePages.length > 1
+            ? tr(`Ouvrir ${releasePages.length} pages de release Azure`, `Open ${releasePages.length} Azure release pages`)
+            : tr(`Ouvrir ${releasePages.length} page de release Azure`, `Open ${releasePages.length} Azure release page`)}
         </button>
         <button
           type="button"
@@ -88,14 +105,16 @@ export function SwapPanel({
           disabled={!prodUrls.length}
           title={
             prodUrls.length
-              ? 'Ouvre les sites de production en navigation privée'
-              : 'Aucune brand swappée sur cette version, ou aucune URL de prod configurée'
+              ? tr('Ouvre les sites de production en navigation privée', 'Opens the production sites in a private window')
+              : tr('Aucune brand swappée sur cette version, ou aucune URL de prod configurée', 'No brand swapped on this version, or no prod URL configured')
           }
         >
-          Ouvrir {prodUrls.length} site{prodUrls.length > 1 ? 's' : ''} de prod en navigation privée
+          {prodUrls.length > 1
+            ? tr(`Ouvrir ${prodUrls.length} sites de prod en navigation privée`, `Open ${prodUrls.length} prod sites in a private window`)
+            : tr(`Ouvrir ${prodUrls.length} site de prod en navigation privée`, `Open ${prodUrls.length} prod site in a private window`)}
         </button>
         <button type="button" className="btn" onClick={onCheckProd} disabled={checking}>
-          {checking ? 'Vérification…' : 'Vérifier la prod'}
+          {checking ? tr('Vérification…', 'Checking…') : tr('Vérifier la prod', 'Check prod')}
         </button>
       </div>
 
@@ -112,14 +131,14 @@ export function SwapPanel({
             <span className="swap-name">{brand.name}</span>
 
             {derived !== 'up-to-date' ? (
-              <span className="tag">pré-prod pas à jour</span>
+              <span className="tag">{tr('pré-prod pas à jour', 'pre-prod not up to date')}</span>
             ) : isSwapped ? (
-              <span className="tag tag--ok">swappé</span>
+              <span className="tag tag--ok">{tr('swappé', 'swapped')}</span>
             ) : (
-              <span className="tag tag--warn">à swapper</span>
+              <span className="tag tag--warn">{tr('à swapper', 'to swap')}</span>
             )}
 
-            <span className="mono muted small">prod : {brand.prodVersion ?? '—'}</span>
+            <span className="mono muted small">{tr('prod :', 'prod:')} {brand.prodVersion ?? '—'}</span>
 
             {brand.definitionUrl && (
               <button
@@ -127,7 +146,7 @@ export function SwapPanel({
                 className="linkish"
                 onClick={() => onOpenNormal([brand.definitionUrl!])}
               >
-                Page release
+                {tr('Page release', 'Release page')}
               </button>
             )}
             {brand.prodUrl && isSwapped && (
@@ -136,7 +155,7 @@ export function SwapPanel({
                 className="linkish"
                 onClick={() => onOpenPrivate([brand.prodUrl!])}
               >
-                Ouvrir la prod
+                {tr('Ouvrir la prod', 'Open prod')}
               </button>
             )}
             {prodHealth && (

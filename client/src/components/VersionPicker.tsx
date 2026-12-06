@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Catalog } from '../types';
+import { locale, tr } from '../i18n';
 
 interface Props {
   catalog: Catalog;
@@ -21,7 +22,7 @@ export function VersionPicker({ catalog, value, onChange, disabled, prodStageNam
 
   return (
     <div>
-      <div className="versions" role="radiogroup" aria-label="Version à livrer">
+      <div className="versions" role="radiogroup" aria-label={tr('Version à livrer', 'Version to deploy')}>
         {versions.map((entry) => {
           const selected = entry.version === value;
           return (
@@ -37,7 +38,7 @@ export function VersionPicker({ catalog, value, onChange, disabled, prodStageNam
               <span className="version__number">{entry.version}</span>
               <span className="version__date">{formatDate(entry.createdOn)}</span>
               <span className="version__tags">
-                {entry.isPreprod && <span className="tag tag--preprod">déjà en pré-prod</span>}
+                {entry.isPreprod && <span className="tag tag--preprod">{tr('déjà en pré-prod', 'already in pre-prod')}</span>}
                 {entry.complete ? (
                   <span className="tag tag--ok">{entry.availableIn.length} brands</span>
                 ) : (
@@ -55,8 +56,8 @@ export function VersionPicker({ catalog, value, onChange, disabled, prodStageNam
       {catalog.versions.length > VISIBLE && (
         <button type="button" className="linkish" onClick={() => setExpanded((v) => !v)}>
           {expanded
-            ? 'Réduire'
-            : `Voir les ${catalog.versions.length - VISIBLE} versions plus anciennes`}
+            ? tr('Réduire', 'Show less')
+            : tr(`Voir les ${catalog.versions.length - VISIBLE} versions plus anciennes`, `Show ${catalog.versions.length - VISIBLE} older versions`)}
         </button>
       )}
     </div>
@@ -68,8 +69,10 @@ function EmptyState({ catalog, prodStageName }: { catalog: Catalog; prodStageNam
   if (catalog.emptyReason === 'connection') {
     return (
       <p className="empty empty--ko">
-        Aucune CD n'a répondu. Vérifie le PAT et l'accès réseau à Azure DevOps — le détail de
-        l'erreur est sur chaque ligne du tableau.
+        {tr(
+          "Aucune CD n'a répondu. Vérifie le PAT et l'accès réseau à Azure DevOps — le détail de l'erreur est sur chaque ligne du tableau.",
+          'No CD responded. Check the PAT and network access to Azure DevOps — the error details are on each row of the table.',
+        )}
       </p>
     );
   }
@@ -77,35 +80,37 @@ function EmptyState({ catalog, prodStageName }: { catalog: Catalog; prodStageNam
   if (catalog.emptyReason === 'no-prod') {
     return (
       <p className="empty empty--ko">
-        Aucune release déployée en production trouvée. Le stage de prod est cherché sous le nom{' '}
-        <code>{prodStageName}</code> — s'il s'appelle autrement, corrige <code>stages.prod</code>{' '}
-        dans <code>config/brands.json</code>.
+        {tr('Aucune release déployée en production trouvée. Le stage de prod est cherché sous le nom', 'No release deployed to production found. The prod stage is looked up under the name')}{' '}
+        <code>{prodStageName}</code> — {tr("s'il s'appelle autrement, corrige", 'if it has another name, fix')} <code>stages.prod</code>{' '}
+        {tr('dans', 'in')} <code>config/brands.json</code>.
       </p>
     );
   }
 
   return (
     <div className="uptodate">
-      <span className="uptodate__badge">Rien à livrer</span>
+      <span className="uptodate__badge">{tr('Rien à livrer', 'Nothing to deploy')}</span>
       <p>
-        Aucun build plus récent que la production. La pré-prod n'a rien de nouveau à recevoir.
+        {tr("Aucun build plus récent que la production. La pré-prod n'a rien de nouveau à recevoir.", 'No build newer than production. Pre-prod has nothing new to receive.')}
         {catalog.prod.version && (
           <>
             {' '}
-            Version en prod : <strong className="mono">{catalog.prod.version}</strong>.
+            {tr('Version en prod :', 'Version in prod:')} <strong className="mono">{catalog.prod.version}</strong>.
           </>
         )}
       </p>
       <p className="muted small">
-        Dès qu'une CD produira un build plus récent, il apparaîtra ici. « Actualiser » relit Azure
-        DevOps.
+        {tr(
+          "Dès qu'une CD produira un build plus récent, il apparaîtra ici. « Actualiser » relit Azure DevOps.",
+          'As soon as a CD produces a newer build, it will show up here. “Refresh” reloads Azure DevOps.',
+        )}
       </p>
     </div>
   );
 }
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleString('fr-FR', {
+  return new Date(iso).toLocaleString(locale(), {
     day: '2-digit',
     month: '2-digit',
     hour: '2-digit',

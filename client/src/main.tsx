@@ -1,12 +1,19 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { useLang } from './i18n';
 import './styles.css';
+
+/** Changer de langue remonte l'application : chaque composant relit ses textes (voir i18n.ts). */
+function Root() {
+  const lang = useLang();
+  return <App key={lang} />;
+}
 
 function render() {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <Root />
     </StrictMode>,
   );
 }

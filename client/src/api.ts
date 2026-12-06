@@ -1,4 +1,5 @@
 import type { Catalog, HealthResult, Run, ServerStatus } from './types';
+import { tr } from './i18n';
 import type {
   ApplyResult,
   GroupDetail,
@@ -38,8 +39,11 @@ async function json<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
     // un serveur lance avant une mise a jour du code.
     throw new ApiError(
       res.status === 404
-        ? `Le serveur ne connaît pas ${typeof input === 'string' ? input.split('?')[0] : 'cette route'} : redémarre-le (npm run dev:mock ou npm run dev).`
-        : `Réponse illisible du serveur (HTTP ${res.status}).`,
+        ? tr(
+            `Le serveur ne connaît pas ${typeof input === 'string' ? input.split('?')[0] : 'cette route'} : redémarre-le (npm run dev:mock ou npm run dev).`,
+            `The server does not know ${typeof input === 'string' ? input.split('?')[0] : 'this route'}: restart it (npm run dev:mock or npm run dev).`,
+          )
+        : tr(`Réponse illisible du serveur (HTTP ${res.status}).`, `Unreadable server response (HTTP ${res.status}).`),
     );
   }
   if (!res.ok) throw new ApiError(parsed?.error ?? `HTTP ${res.status}`, parsed?.steps ?? []);
@@ -149,9 +153,10 @@ export const tnrApi = {
   testPrompt: (buildId: number, test: { job: string; name: string }) =>
     json<TestPrompt>(`/api/tnr/runs/${buildId}/prompt?${new URLSearchParams({ job: test.job, test: test.name })}`),
   screenshots: (buildId: number) => json<RunScreenshots>(`/api/tnr/runs/${buildId}/screenshots`),
-  /** Adresse d'une capture, pour un <img> (meme origine, servie par le serveur). */
-  screenshotUrl: (buildId: number, shot: { artifact: string; file: string }) =>
-    `/api/tnr/runs/${buildId}/screenshot?${new URLSearchParams({ artifact: shot.artifact, file: shot.file })}`,
+  /** Adresse d'une capture, pour un <img> (meme origine, servie par le serveur). La taille sert de cle
+   *  de cache : l'image est gardee un jour par le navigateur, une capture differente change d'adresse. */
+  screenshotUrl: (buildId: number, shot: { artifact: string; file: string; bytes?: number }) =>
+    `/api/tnr/runs/${buildId}/screenshot?${new URLSearchParams({ artifact: shot.artifact, file: shot.file, ...(shot.bytes ? { v: String(shot.bytes) } : {}) })}`,
 };
 
 /** Flux SSE du run en cours. Renvoie la fonction de fermeture. */
