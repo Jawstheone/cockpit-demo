@@ -46,6 +46,7 @@
       "name": "Brand 2",
       "definitionId": 20,
       "url": "https://preprod.brand2.example.com",
+      "prodUrl": "https://www.brand2.example.com",
       "color": "#10b981"
     },
     {
@@ -53,6 +54,7 @@
       "name": "Brand 3",
       "definitionId": 21,
       "url": "https://preprod.brand3.example.com",
+      "prodUrl": "https://www.brand3.example.com",
       "color": "#f59e0b"
     },
     {
@@ -60,6 +62,7 @@
       "name": "Brand 4",
       "definitionId": 22,
       "url": "https://preprod.brand4.example.com",
+      "prodUrl": "https://www.brand4.example.com",
       "color": "#ec4899"
     },
     {
@@ -67,6 +70,7 @@
       "name": "Brand 5",
       "definitionId": 23,
       "url": "https://preprod.brand5.example.com",
+      "prodUrl": "https://www.brand5.example.com",
       "color": "#8b5cf6"
     },
     {
@@ -74,6 +78,7 @@
       "name": "Brand 6",
       "definitionId": 24,
       "url": "https://preprod.brand6.example.com",
+      "prodUrl": "https://www.brand6.example.com",
       "color": "#06b6d4"
     },
     {
@@ -81,6 +86,7 @@
       "name": "Brand 7",
       "definitionId": 25,
       "url": "https://preprod.brand7.example.com",
+      "prodUrl": "https://www.brand7.example.com",
       "color": "#ef4444"
     }
   ]
