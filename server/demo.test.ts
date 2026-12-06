@@ -122,8 +122,20 @@ describe('mode demo', () => {
     await call('GET', `/api/tnr/runs/${runId}/screenshots`);
     await call('POST', `/api/tnr/pipelines/${card.label}/run`, { confirm: card.label });
 
-    for (const path of ['status', 'scope', 'summary', 'issues', 'top', 'trend', 'events', 'alerts', 'masks']) await call('GET', `/api/snyk/${path}`);
-    for (const path of ['refresh', 'alerts/test', 'collect', 'webhook']) {
+    // Snyk : base de demo remplie a la premiere lecture, rafraichissement depuis le faux client.
+    for (const path of ['status', 'scope', 'summary', 'issues', 'top', 'trend', 'events', 'alerts', 'masks']) {
+      const res = await call('GET', `/api/snyk/${path}`);
+      assert.equal(res.status, 200, path);
+    }
+    const snykStatus = await call('GET', '/api/snyk/status');
+    assert.equal(snykStatus.json.configured, true);
+    const top = await call('GET', '/api/snyk/top');
+    assert.ok(top.json.length > 0);
+    const prompt = await call('GET', `/api/snyk/prompt?repo=${encodeURIComponent(top.json[0].repo)}`);
+    assert.equal(prompt.status, 200);
+    const refresh = await call('POST', '/api/snyk/refresh', {});
+    assert.equal(refresh.status, 200, JSON.stringify(refresh.json));
+    for (const path of ['alerts/test', 'collect', 'webhook']) {
       const res = await call('POST', `/api/snyk/${path}`, {});
       assert.equal(res.status, 403, path);
       assert.match(res.json.error, /^Démo/);

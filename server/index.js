@@ -298,7 +298,7 @@ app.get('/api/tnr/runs/:id/screenshot', async (req, res) => {
 /* ---------------------------------- Snyk -------------------------------- */
 
 /** Service Snyk : par session en demo (base :memory: propre a chaque visiteur, masquages compris). */
-const snyk = sessionScoped(() => new SnykService({ rawSettings: config.snyk, env: process.env, root: ROOT, localUrl: `http://localhost:${config.port}` }));
+const snyk = sessionScoped(() => new SnykService({ rawSettings: config.snyk, env: process.env, root: ROOT, localUrl: `http://localhost:${config.port}`, demo: config.demo }));
 
 /** Demo : routes qui contactent Snyk ou Teams, ou recoivent leurs appels. Desactivees, avec un message. */
 const demoOff = (what) => (req, res, next) => (config.demo ? res.status(403).json({ error: `Démo : ${what} (aucun appel à Snyk ni à Teams).` }) : next());
@@ -368,8 +368,9 @@ app.put('/api/snyk/issues/:id/mask', snykRoute((req) => snyk().mask(req.params.i
 app.delete('/api/snyk/issues/:id/mask', snykRoute((req) => snyk().unmask(req.params.id, req.body)));
 
 /** Bouton "Rafraichir" de l'onglet : meme niveau de confiance que les autres actions de l'UI,
- *  avec un delai minimal entre deux collectes (manualCooldownMs). */
-app.post('/api/snyk/refresh', demoOff('collecte Snyk désactivée'), snykRoute(async () => publicCollect(await snyk().collect('manual'))));
+ *  avec un delai minimal entre deux collectes (manualCooldownMs). En demo : collecte sur le faux client
+ *  (donnees du jour), sans aucun appel reseau. */
+app.post('/api/snyk/refresh', snykRoute(async () => publicCollect(await snyk().collect('manual'))));
 
 /** Cron externe (appli hebergee) : `Authorization: Bearer <SNYK_COLLECT_SECRET>`.
  *  Desactivee tant que SNYK_COLLECT_SECRET n'est pas defini. */

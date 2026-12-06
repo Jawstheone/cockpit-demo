@@ -33,6 +33,7 @@ import {
   type Trend,
 } from './queries.ts';
 import { SnykStore, type AlertRow, type MaskRow, type SnapshotRow, type SnapshotTrigger } from './store.ts';
+import { demoClient, seedDemoStoreFromTemplate } from './demo-data.ts';
 
 export interface SnykServiceEnv extends SnykEnv {
   /** Secret attendu par POST /api/snyk/collect (cron externe). Absent = route desactivee. */
@@ -126,16 +127,19 @@ export class SnykService {
   #notifier: AlertNotifier | null = null;
   #receiver: WebhookReceiver | null = null;
   #lastNotify: NotifyOutcome | null = null;
+  /** Demo : base remplie par seedDemoStore, faux client Snyk (aucun appel reseau). */
+  readonly #demo: boolean;
 
   /** `localUrl` : adresse du serveur sur le poste (prompts de remediation sans APP_PUBLIC_URL). */
-  constructor(options: { rawSettings: unknown; env: SnykServiceEnv; root: string; logger?: Logger; client?: SnykClient; localUrl?: string }) {
+  constructor(options: { rawSettings: unknown; env: SnykServiceEnv; root: string; logger?: Logger; client?: SnykClient; localUrl?: string; demo?: boolean }) {
     this.settings = parseSnykSettings(options.rawSettings);
     this.#env = options.env;
     const dbPath = options.env.SNYK_DB_PATH?.trim() || this.settings.dbPath;
     this.#dbFile = dbPath === ':memory:' ? dbPath : path.resolve(options.root, dbPath);
     this.#localUrl = options.localUrl ?? 'http://localhost:5174';
     this.#logger = options.logger ?? console;
-    this.#client = options.client ?? null;
+    this.#demo = options.demo ?? false;
+    this.#client = options.client ?? (this.#demo ? (demoClient() as unknown as SnykClient) : null);
     // Alertes Teams apres chaque collecte (file en base, retentee si Teams est injoignable).
     this.onCollected(async (result) => {
       this.#lastNotify = await this.notifier.handle(result);
@@ -199,7 +203,10 @@ export class SnykService {
 
   /** Base ouverte a la demande (pas de fichier cree si le module n'est jamais utilise). */
   get store(): SnykStore {
-    this.#store ??= new SnykStore(this.#dbFile);
+    if (!this.#store) {
+      this.#store = new SnykStore(this.#dbFile);
+      if (this.#demo && this.#store.isBaseline()) seedDemoStoreFromTemplate(this.#store, this.settings, () => new SnykStore(':memory:'));
+    }
     return this.#store;
   }
 
@@ -416,7 +423,8 @@ export class SnykService {
 
   status(): SnykStatus {
     const problem = this.configured ? null : snykConfigProblem(this.#env);
-    const auth = authSummary(this.#env);
+    // Demo : presentee comme le service account OAuth du groupe (toutes les orgs), sans aucun secret.
+    const auth = this.#demo ? { mode: 'oauth' as const, scope: 'group' as const } : authSummary(this.#env);
     const lastError = this.configured && this.store.lastSnapshot()?.status === 'error' ? (this.store.lastSnapshot()?.error ?? '') : '';
     return {
       configured: this.configured,
