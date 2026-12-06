@@ -134,7 +134,7 @@ app.post('/api/open-private', (req, res) => {
   const checked = checkUrls(urls);
   if (checked.rejected.length) return res.status(400).json({ ok: false, reason: checked.rejected.join(' ; ') });
   const result = openPrivate(checked.urls, { mode });
-  res.status(result.ok ? 200 : 500).json(result);
+  res.status(result.ok || result.demo ? 200 : 500).json(result);
 });
 
 app.post('/api/ping', async (req, res) => {
@@ -278,6 +278,9 @@ app.get('/api/tnr/runs/:id/screenshot', async (req, res) => {
 
 const snyk = new SnykService({ rawSettings: config.snyk, env: process.env, root: ROOT, localUrl: `http://localhost:${config.port}` });
 
+/** Demo : routes qui contactent Snyk ou Teams, ou recoivent leurs appels. Desactivees, avec un message. */
+const demoOff = (what) => (req, res, next) => (config.demo ? res.status(403).json({ error: `Démo : ${what} (aucun appel à Snyk ni à Teams).` }) : next());
+
 /** Erreurs Snyk -> statut HTTP de NOTRE API (un 401 Snyk n'est pas un 401 de l'appli). */
 function sendSnykError(res, error) {
   if (error instanceof CollectInProgressError) return res.status(409).json(publicError(error, 409));
@@ -328,11 +331,11 @@ app.get('/api/snyk/events', snykRoute((req) => snyk.events(req.query)));
 
 /* Alertes Teams : historique et message de test (valide le lien du workflow). */
 app.get('/api/snyk/alerts', snykRoute(() => snyk.alerts()));
-app.post('/api/snyk/alerts/test', snykRoute(() => snyk.testTeams()));
+app.post('/api/snyk/alerts/test', demoOff('test des alertes Teams désactivé'), snykRoute(() => snyk.testTeams()));
 
 /* Webhook Snyk (appli hebergee, URL https publique). Signature HMAC verifiee sur le corps brut ;
  * un project_snapshot d'un projet suivi declenche une collecte (regroupee sur 60 s). */
-app.post('/api/snyk/webhook', (req, res) => {
+app.post('/api/snyk/webhook', demoOff('webhook Snyk désactivé'), (req, res) => {
   const result = snyk.handleWebhook({ rawBody: req.rawBody, headers: req.headers });
   res.status(result.status).json(result.body);
 });
@@ -344,11 +347,11 @@ app.delete('/api/snyk/issues/:id/mask', snykRoute((req) => snyk.unmask(req.param
 
 /** Bouton "Rafraichir" de l'onglet : meme niveau de confiance que les autres actions de l'UI,
  *  avec un delai minimal entre deux collectes (manualCooldownMs). */
-app.post('/api/snyk/refresh', snykRoute(async () => publicCollect(await snyk.collect('manual'))));
+app.post('/api/snyk/refresh', demoOff('collecte Snyk désactivée'), snykRoute(async () => publicCollect(await snyk.collect('manual'))));
 
 /** Cron externe (appli hebergee) : `Authorization: Bearer <SNYK_COLLECT_SECRET>`.
  *  Desactivee tant que SNYK_COLLECT_SECRET n'est pas defini. */
-app.post('/api/snyk/collect', async (req, res) => {
+app.post('/api/snyk/collect', demoOff('collecte Snyk désactivée'), async (req, res) => {
   if (!snyk.cronEnabled) return res.status(404).json({ error: 'Route desactivee : SNYK_COLLECT_SECRET non defini' });
   const header = String(req.get('authorization') ?? '');
   const provided = header.startsWith('Bearer ') ? header.slice(7) : undefined;

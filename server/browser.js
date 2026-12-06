@@ -89,9 +89,16 @@ function privateFlags(family, mode) {
  * Retourne { ok, browser, mode, urls } ou { ok:false, reason }.
  */
 export function openPrivate(urls, { mode } = {}) {
-  if (config.demo) return { ok: false, reason: 'Mode démo : aucun navigateur n\'est lancé sur le serveur.' };
   const clean = urls.filter(Boolean);
   if (!clean.length) return { ok: false, reason: 'Aucune URL a ouvrir.' };
+  if (config.demo) {
+    const n = clean.length;
+    return {
+      ok: false,
+      demo: true,
+      reason: `Démo : les sites sont fictifs. Dans l'outil réel, ${n > 1 ? `ces ${n} sites s'ouvrent` : 'ce site s\'ouvre'} d'un clic, en onglets d'une fenêtre de navigation privée sur le poste.`,
+    };
+  }
 
   const browser = resolveBrowser();
   if (!browser.exists) {

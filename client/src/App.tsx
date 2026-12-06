@@ -394,7 +394,7 @@ export default function App() {
           <TestPanel
             rows={rows}
             version={reference}
-            browserOk={status?.browser.exists ?? false}
+            browserOk={(status?.browser.exists || status?.demo) ?? false}
             checking={checking}
             onOpenAll={openAll}
             onOpenOne={openOne}
