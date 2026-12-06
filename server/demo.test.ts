@@ -150,6 +150,48 @@ describe('mode demo', () => {
     assert.deepEqual(blockedCalls(), []);
   });
 
+  it('deroule tout le parcours Configuration en memoire', async () => {
+    const call = visitor();
+    const plan = async (intent: unknown) => {
+      const res = await call('POST', '/api/config/plan', { intent });
+      assert.equal(res.status, 200, JSON.stringify(res.json));
+      const applied = await call('POST', '/api/config/apply', { plan: res.json });
+      assert.equal(applied.status, 200, JSON.stringify(applied.json));
+    };
+    const key = 'clientServerAppConfig.apiBaseUrl';
+    const cell = async (k: string, env: string, brand = 'brand-1') =>
+      (await call('GET', `/api/config/key?name=${encodeURIComponent(k)}`)).json.rows.find((r: any) => r.brandKey === brand).cells[env];
+
+    // Modification d'une valeur depuis la matrice.
+    const dev = await cell(key, 'Dev');
+    await plan({ op: 'set', groupId: dev.groupId, variableName: dev.variableName, value: 'https://api-dev2.example.com' });
+    assert.equal((await cell(key, 'Dev')).value, 'https://api-dev2.example.com');
+
+    // Ajout d'une cle specifique a deux marques, duplication vers Recette, puis suppression.
+    const added = 'clientServerAppConfig.demo.flag';
+    await plan({ op: 'add', key: added, scope: 'brand', brandKeys: ['brand-1', 'brand-2'], values: { Dev: 'true' } });
+    assert.equal((await cell(added, 'Dev', 'brand-2')).value, 'true');
+    const source = await cell(added, 'Dev');
+    await plan({ op: 'copy', items: [{ env: 'Recette', brandKey: 'brand-1', key: added, value: source.value }] });
+    assert.equal((await cell(added, 'Recette')).value, 'true');
+    await plan({ op: 'delete', key: added, scope: 'brand', brandKeys: ['brand-1', 'brand-2'], envs: ['Dev', 'Recette'] });
+    assert.notEqual((await cell(added, 'Dev')).state, 'present');
+
+    // Edition directe d'un groupe.
+    const group = (await call('GET', '/api/config/group?id=500')).json;
+    await plan({ op: 'editGroup', groupId: group.id, add: { 'demo.note': 'ok' } });
+    assert.ok((await call('GET', '/api/config/group?id=500&refresh=1')).json.variables.some((v: any) => v.name === 'demo.note'));
+
+    // Decoupage de la librairie Production en groupes Global + un par marque.
+    const split = await call('GET', '/api/config/split?env=Production');
+    assert.equal(split.json.done, false);
+    const applied = await call('POST', '/api/config/split', { env: 'Production' });
+    assert.equal(applied.status, 200, JSON.stringify(applied.json));
+    assert.equal((await call('GET', '/api/config/split?env=Production')).json.done, true);
+
+    assert.deepEqual(blockedCalls(), []);
+  });
+
   it('isole l\'etat de chaque visiteur et repart a neuf au reset', async () => {
     const a = visitor();
     const b = visitor();
