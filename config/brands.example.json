@@ -1,0 +1,87 @@
+{
+  "$comment": [
+    "Lance `npm run discover` pour afficher les release definitions du projet",
+    "avec leur id et le nom exact de leurs stages, puis remplis ce fichier.",
+    "Copie-le ensuite en config/brands.json (c'est celui-la qui est lu)."
+  ],
+
+  "stages": {
+    "preprod": "Pre-prod",
+    "prod": "Prod"
+  },
+
+  "healthCheck": {
+    "enabled": true,
+    "timeoutMs": 300000,
+    "intervalMs": 5000,
+    "requestTimeoutMs": 10000,
+    "expectStatus": [200],
+    "path": "/"
+  },
+
+  "privateBrowser": {
+    "browser": "auto",
+    "mode": "incognito",
+    "executablePath": null
+  },
+
+  "deploy": {
+    "maxParallel": 7,
+    "pollIntervalMs": 5000,
+    "deployTimeoutMs": 2700000
+  },
+
+  "brands": [
+    {
+      "key": "brand-1",
+      "name": "Brand 1",
+      "definitionId": 19,
+      "url": "https://preprod.brand1.example.com",
+      "prodUrl": "https://www.brand1.example.com",
+      "color": "#4f7cff",
+      "stages": null
+    },
+    {
+      "key": "brand-2",
+      "name": "Brand 2",
+      "definitionId": 20,
+      "url": "https://preprod.brand2.example.com",
+      "color": "#10b981"
+    },
+    {
+      "key": "brand-3",
+      "name": "Brand 3",
+      "definitionId": 21,
+      "url": "https://preprod.brand3.example.com",
+      "color": "#f59e0b"
+    },
+    {
+      "key": "brand-4",
+      "name": "Brand 4",
+      "definitionId": 22,
+      "url": "https://preprod.brand4.example.com",
+      "color": "#ec4899"
+    },
+    {
+      "key": "brand-5",
+      "name": "Brand 5",
+      "definitionId": 23,
+      "url": "https://preprod.brand5.example.com",
+      "color": "#8b5cf6"
+    },
+    {
+      "key": "brand-6",
+      "name": "Brand 6",
+      "definitionId": 24,
+      "url": "https://preprod.brand6.example.com",
+      "color": "#06b6d4"
+    },
+    {
+      "key": "brand-7",
+      "name": "Brand 7",
+      "definitionId": 25,
+      "url": "https://preprod.brand7.example.com",
+      "color": "#ef4444"
+    }
+  ]
+}

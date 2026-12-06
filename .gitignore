@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+config/brands.json
+.run-state.json
+*.log
+.DS_Store
+backups/
+Claude outputs/
+.claude/
+data/
+CLAUDE.local.md
+.private/

@@ -1,0 +1,24 @@
+{
+  // Code serveur en TypeScript (module Snyk). Node >= 22.18 l'execute directement
+  // (type stripping), ce fichier ne sert qu'a la verification : `npm run typecheck`.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    // Uniquement de la syntaxe effacable : pas d'enum, de namespace ni de parameter properties.
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["snyk/**/*.ts", "tnr/**/*.ts"]
+}

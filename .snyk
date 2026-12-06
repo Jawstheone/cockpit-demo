@@ -1,0 +1,9 @@
+# Snyk (https://snyk.io) policy file
+# Exclut de Snyk Code les tests : ils contiennent volontairement de faux secrets (signatures HMAC,
+# liens Teams fictifs), ne sont pas embarques dans l'appli, et genereraient des "Hardcoded Secret".
+# Pris en compte au prochain "Retest now" (Code analysis) dans Snyk.
+# https://docs.snyk.io/scan-with-snyk/import-project-repository/exclude-directories-and-files-from-project-import
+exclude:
+  global:
+    - "*.test.ts"
+    - server/snyk/fixtures.ts
