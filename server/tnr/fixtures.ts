@@ -2,7 +2,8 @@
  * Faux Azure DevOps pour l'onglet TNR : tests et mode MOCK (npm run dev:mock).
  * Deux pipelines inspires des vrais : STAGING (4 jobs, lun.-ven. 03:00) et PROD (1 job, toutes les heures).
  */
-import { crc32, deflateRawSync, deflateSync } from 'node:zlib';
+import { crc32, deflateRawSync } from 'node:zlib';
+import { demoScreenshots, encodePng } from './demo-screenshots.ts';
 import { AzdoError, type AzdoReader } from './azdo.ts';
 import type { BuildQueue } from './queue.ts';
 import type { AzBuild, AzTestResult, AzTestRun, AzTimelineRecord } from './types.ts';
@@ -84,29 +85,13 @@ function failure(id: number, title: string, at: string, error: string, since?: {
   };
 }
 
-/** PNG uni avec un bandeau, assez grand pour ressembler a une capture d'ecran. */
+/** PNG uni avec un bandeau (tests : signature, tailles, types). */
 export function fakePng(width: number, height: number, rgb: [number, number, number]): Buffer {
-  const chunk = (type: string, data: Buffer) => {
-    const head = Buffer.alloc(8);
-    head.writeUInt32BE(data.length, 0);
-    head.write(type, 4, 'latin1');
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
-    return Buffer.concat([head, data, crc]);
-  };
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr.set([8, 2, 0, 0, 0], 8);
-  const rows = Buffer.alloc((width * 3 + 1) * height);
+  const pixels = new Uint8Array(width * height * 3);
   for (let y = 0; y < height; y++) {
-    const band = y < height / 8;
-    for (let x = 0; x < width; x++) {
-      const at = y * (width * 3 + 1) + 1 + x * 3;
-      rows.set(band ? [40, 40, 48] : rgb, at);
-    }
+    for (let x = 0; x < width; x++) pixels.set(y < height / 8 ? [40, 40, 48] : rgb, (y * width + x) * 3);
   }
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+  return encodePng(width, height, pixels);
 }
 
 /** Archive zip (deflate, avec "data descriptor" comme celles d'Azure DevOps). */
@@ -152,6 +137,91 @@ export function makeZip(files: Record<string, Buffer>): Buffer {
   end.writeUInt32LE(dir.length, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...locals, dir, end]);
+}
+
+/**
+ * Log de l'etape "Run Playwright Tests" du dernier STAGING : 121 lignes horodatees, dans le style de
+ * `dotnet test` + Playwright, avec les 3 echecs du run 12.
+ */
+function playwrightLog(): string[] {
+  const body: string[] = [
+    '##[section]Starting: Run Playwright Tests',
+    'Task         : .NET Core',
+    'Description  : Build, test, package, or publish a .NET application',
+    '==============================================================================',
+    '/usr/bin/dotnet test Web.Testing/Playwright.Tests.csproj --filter "Category=Other" --logger trx --settings staging.runsettings',
+    '  Determining projects to restore...',
+    '  All projects are up-to-date for restore.',
+    '  Playwright.Tests -> /home/vsts/work/1/s/Web.Testing/bin/Release/net8.0/Playwright.Tests.dll',
+    'Test run for /home/vsts/work/1/s/Web.Testing/bin/Release/net8.0/Playwright.Tests.dll (.NETCoreApp,Version=v8.0)',
+    'VSTest version 17.11.1 (x64)',
+    'Starting test execution, please wait...',
+    'A total of 1 test files matched the specified pattern.',
+    '[Playwright] Browser: chromium 131.0.6778.33 (headless) - viewport 1280x720',
+    '[Playwright] Base URL: https://staging.brand-1.example.com/fr-fr/',
+  ];
+  const tests = [
+    'Home_Displayed', 'Banner_Displayed', 'Search_Destination_Ok', 'Search_Dates_Ok', 'Hotel_Page_Ok', 'Hotel_Gallery_Ok', 'Rates_Displayed',
+    'Login_Ok', 'Login_Remember_Ok', 'Logout_Ok', 'Account_Bookings_Ok', 'Newsletter_Subscribe_Ok', 'Footer_Links_Ok', 'Sitemap_Ok',
+    'CheckHrefLangAndCanonicalInSourcePages', 'Contact_Form_Ok', 'Offers_List_Ok', 'Loyalty_Page_Ok',
+  ];
+  const failures: Record<string, string[]> = {
+    Login_Ok: [
+      "  Failed Login_Ok [1 m 40 s]",
+      "  Error Message:",
+      "   The Element 'Titre' Key : title has not the expected text after 100 seconds waiting !",
+      "   Expected: \"Bonjour Jane\" - Received: \"Une erreur est survenue\"",
+      "  Stack Trace:",
+      "     at Playwright.Tests.Tests.Login_Ok() in /home/vsts/work/1/s/Web.Testing/Tests/LoginTests.cs:line 42",
+      "  Attachment: Defect_Screenshots-TNR_Other-2/Login_Ok.png",
+    ],
+    Login_Remember_Ok: [
+      "  Failed Login_Remember_Ok [31 s]",
+      "  Error Message:",
+      "   Timeout 30000ms exceeded | pipe",
+      "   waiting for locator('[data-test=account-menu]') to be visible",
+      "  Stack Trace:",
+      "     at Playwright.Tests.Tests.Login_Remember_Ok() in /home/vsts/work/1/s/Web.Testing/Tests/LoginTests.cs:line 77",
+      "  Attachment: Defect_Screenshots-TNR_Other-2/Login_Remember_Ok.png",
+    ],
+    CheckHrefLangAndCanonicalInSourcePages: [
+      "  Failed CheckHrefLangAndCanonicalInSourcePages [1 m 58 s]",
+      "  Error Message:",
+      "   Multiple failures or warnings in test:",
+      "     1) hreflang x-default is wrong",
+      "        Expected: https://www.brand1.example.com/fr-fr/",
+      "        But was:  https://www.brand1.example.com/en-gb/",
+      "  Stack Trace:",
+      "     at Playwright.Tests.Tests.SeoTests.CheckHrefLangAndCanonicalInSourcePages() in /home/vsts/work/1/s/Web.Testing/Tests/SeoTests.cs:line 118",
+    ],
+  };
+  for (const name of tests) {
+    body.push(`[Playwright] > ${name}`);
+    const slug = name.replace(/_Ok$|_Displayed$/, '').replace(/_/g, '-').toLowerCase();
+    body.push(
+      ...(failures[name] ?? [
+        `  goto https://staging.brand-1.example.com/fr-fr/${slug} (200)`,
+        `  expect(locator('[data-test=${slug}]')).toBeVisible() ok`,
+        `  Passed ${name} [${(3 + (name.length % 9) * 1.7).toFixed(1)} s]`,
+      ]),
+    );
+  }
+  for (const name of Object.keys(failures)) body.push(`[Playwright] trace saved: test-results/${name}/trace.zip`);
+  for (let worker = 1; body.length < 111; worker++) body.push(`[Playwright] worker ${worker} : browser context closed`);
+  body.push(
+    '',
+    'Results File: /home/vsts/work/_temp/TestResults/vsts_20261201_021548.trx',
+    '',
+    'Failed!  - Failed:     3, Passed:    15, Skipped:    22, Total:    40, Duration: 9 m',
+    '##[warning]Vstest failed with error. Check logs for failures. There might be failed tests.',
+    'Publishing test results to test run \'12\'.',
+    'TestResults To Publish 40, Test run id:12',
+    'Published Test Run : https://dev.azure.com/demo-org/Brand%20Sites/_TestManagement/Runs?runId=12',
+    'Uploading 3 screenshot(s) to artifact Defect_Screenshots-TNR_Other-2',
+  );
+  body.push('##[error]Vstest failed with error. Check logs for failures.');
+  const start = Date.UTC(2026, 11, 1, 2, 6, 0);
+  return body.map((line, i) => `${new Date(start + i * 4_700).toISOString().replace('Z', '4606Z')} ${line}`);
 }
 
 export interface FakeAzure {
@@ -218,17 +288,17 @@ export function fakeAzure(now: number, { stagingLate = false } = {}): FakeAzure 
     { id: 'job-wbe1', parentId: 'phase-wbe1', type: 'Job', name: 'TNR Playwright WBE1', result: 'succeeded', order: 2 },
     { id: 'run-wbe1', parentId: 'job-wbe1', type: 'Task', name: 'Run Playwright Tests', result: 'succeeded', order: 5, log: { id: 27 }, issues: [] },
   ];
-  const log48 = Array.from({ length: 120 }, (_, i) => `2026-12-01T02:15:${String(i % 60).padStart(2, '0')}.4606064Z ligne ${i + 1}`)
-    .concat(['2026-12-01T02:15:46.0381366Z ##[error]Vstest failed with error. Check logs for failures.'])
-    .join('\r\n');
+  const log48 = playwrightLog().join('\r\n');
 
-  // Captures du job Other du dernier STAGING : une par test en echec, plus un fichier qui n'est pas une image.
+  // Captures du job Other du dernier STAGING : une par test en echec (maquettes du site fictif,
+  // server/tnr/demo-screenshots.ts), plus un fichier qui n'est pas une image.
+  const shots = demoScreenshots();
   const zips: Record<string, Buffer> = {
     'Defect_Screenshots-TNR_Other-1': makeZip({ 'Defect_Screenshots-TNR_Other-1/Login_Ok.png': fakePng(64, 40, [200, 80, 80]) }),
     'Defect_Screenshots-TNR_Other-2': makeZip({
-      'Defect_Screenshots-TNR_Other-2/Login_Ok.png': fakePng(640, 400, [232, 236, 244]),
-      'Defect_Screenshots-TNR_Other-2/Login_Remember_Ok.png': fakePng(640, 400, [244, 236, 226]),
-      'Defect_Screenshots-TNR_Other-2/Banner_Displayed.png': fakePng(640, 400, [226, 240, 230]),
+      'Defect_Screenshots-TNR_Other-2/Login_Ok.png': shots.Login_Ok,
+      'Defect_Screenshots-TNR_Other-2/Login_Remember_Ok.png': shots.Login_Remember_Ok,
+      'Defect_Screenshots-TNR_Other-2/Banner_Displayed.png': shots.Banner_Displayed,
       'Defect_Screenshots-TNR_Other-2/trace.txt': Buffer.from('pas une image'),
       // Du HTML deguise en image : jamais servi.
       'Defect_Screenshots-TNR_Other-2/Fake.png': Buffer.from('<html><script>alert(1)</script></html>'),

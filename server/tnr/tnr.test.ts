@@ -247,7 +247,8 @@ describe('detail des erreurs d\'un run', () => {
     const { svc } = service();
     const log = await svc.log('1001', '48');
     assert.equal(log.lines.length, 121);
-    assert.equal(log.lines[0], 'ligne 1');
+    assert.equal(log.lines[0], '##[section]Starting: Run Playwright Tests');
+    assert.match(log.lines.at(-1)!, /##\[error\]Vstest failed/);
     assert.equal(log.skipped, 0);
     await assert.rejects(svc.log('1001', '999'), TnrNotFoundError);
     await assert.rejects(svc.log('1001', 'abc'), TnrQueryError);
