@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { tr } from '../i18n';
 
 export function Modal({
   title,
@@ -24,7 +25,7 @@ export function Modal({
       <div className={`modal__panel ${wide ? 'modal__panel--wide' : ''}`} onMouseDown={(e) => e.stopPropagation()}>
         <header className="modal__head">
           <h2>{title}</h2>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose} aria-label="Fermer">
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose} aria-label={tr('Fermer', 'Close')}>
             ✕
           </button>
         </header>
@@ -42,7 +43,7 @@ export function ErrorBox({ error }: { error: { message: string; steps: string[] 
       <strong className="prewrap">{error.message}</strong>
       {error.steps.length > 0 && (
         <>
-          <span>Déjà fait avant l'arrêt :</span>
+          <span>{tr("Déjà fait avant l'arrêt :", 'Already done before stopping:')}</span>
           <ul className="steps">
             {error.steps.map((step) => (
               <li key={step}>{step}</li>

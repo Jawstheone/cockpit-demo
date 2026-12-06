@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { configApi } from '../api';
+import { locale, tr } from '../i18n';
 import { ChangeDialog } from './ChangeDialog';
 import { AddKeyDialog, DeleteKeyDialog, EditValueDialog } from './KeyDialogs';
 import { DuplicateDialog } from './DuplicateDialog';
@@ -40,13 +41,13 @@ function writeStorage(key: string, value: unknown) {
   }
 }
 
-const LAYOUT: Record<string, { label: string; tone: string }> = {
-  split: { label: 'découpé', tone: 'ok' },
-  legacy: { label: 'groupe unique', tone: 'warn' },
-  mixed: { label: 'mixte', tone: 'ko' },
-  other: { label: 'non standard', tone: 'ko' },
-  unknown: { label: 'illisible', tone: 'ko' },
-};
+const layouts = (): Record<string, { label: string; tone: string }> => ({
+  split: { label: tr('découpé', 'split'), tone: 'ok' },
+  legacy: { label: tr('groupe unique', 'single group'), tone: 'warn' },
+  mixed: { label: tr('mixte', 'mixed'), tone: 'ko' },
+  other: { label: tr('non standard', 'non-standard'), tone: 'ko' },
+  unknown: { label: tr('illisible', 'unreadable'), tone: 'ko' },
+});
 
 export function ConfigPage() {
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -117,7 +118,7 @@ export function ConfigPage() {
   if (!overview) {
     return (
       <main className="main">
-        {error ? <div className="banner banner--error">{error}</div> : <p className="empty">Lecture des librairies Azure DevOps…</p>}
+        {error ? <div className="banner banner--error">{error}</div> : <p className="empty">{tr('Lecture des librairies Azure DevOps…', 'Reading Azure DevOps libraries…')}</p>}
       </main>
     );
   }
@@ -143,30 +144,30 @@ export function ConfigPage() {
         .filter((b) => b.error)
         .map((b) => (
           <div key={b.key} className="banner banner--warn">
-            {b.name} : {b.error}
+            {b.name}{tr(' : ', ': ')}{b.error}
           </div>
         ))}
 
       {pendingEntries.length > 0 && (
         <section className="card card--pending">
           <header className="card__head">
-            <h2>À appliquer par une nouvelle release</h2>
+            <h2>{tr('À appliquer par une nouvelle release', 'To apply with a new release')}</h2>
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPending({})}>
-              Oublier
+              {tr('Oublier', 'Dismiss')}
             </button>
           </header>
           <p className="muted small">
-            La configuration a changé, mais les releases existantes gardent leurs anciennes valeurs.
+            {tr('La configuration a changé, mais les releases existantes gardent leurs anciennes valeurs.', 'The configuration has changed, but existing releases keep their old values.')}
           </p>
           <ul className="pending">
             {pendingEntries.map(([env, keys]) => (
               <li key={env}>
                 <strong>{env}</strong>
                 <span className="muted">
-                  {keys.length === overview.brands.length ? `les ${keys.length} brands` : keys.map(brandName).join(', ')}
+                  {keys.length === overview.brands.length ? tr(`les ${keys.length} brands`, `all ${keys.length} brands`) : keys.map(brandName).join(', ')}
                 </span>
                 <button type="button" className="btn btn--primary btn--sm" onClick={() => setDialog({ kind: 'release', env, brands: keys })}>
-                  Créer les releases…
+                  {tr('Créer les releases…', 'Create releases…')}
                 </button>
               </li>
             ))}
@@ -176,13 +177,14 @@ export function ConfigPage() {
 
       <section className="card">
         <header className="card__head">
-          <h2>Librairies</h2>
+          <h2>{tr('Librairies', 'Libraries')}</h2>
           <span className="muted small">
-            {overview.groupPrefix}* · lues le {new Date(overview.loadedAt).toLocaleTimeString('fr-FR')}
+            {overview.groupPrefix}* · {tr('lues à', 'read at')} {new Date(overview.loadedAt).toLocaleTimeString(locale())}
           </span>
         </header>
         <div className="envs">
           {overview.environments.map((env) => {
+            const LAYOUT = layouts();
             const layout = LAYOUT[env.layout] ?? LAYOUT.unknown;
             const base = `${overview.groupPrefix}${env.key}`;
             const linked = overview.groups
@@ -210,7 +212,7 @@ export function ConfigPage() {
                 </div>
                 {env.layout !== 'split' && (
                   <button type="button" className="btn btn--sm" onClick={() => setDialog({ kind: 'split', env: env.key })}>
-                    Découper…
+                    {tr('Découper…', 'Split…')}
                   </button>
                 )}
               </div>
@@ -219,13 +221,13 @@ export function ConfigPage() {
         </div>
         <div className="row-actions">
           <button type="button" className="btn btn--sm" onClick={() => setDialog({ kind: 'release', env: overview.environments[0]?.key ?? 'Dev', brands: [] })}>
-            Créer des releases…
+            {tr('Créer des releases…', 'Create releases…')}
           </button>
           <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowGroups((s) => !s)}>
-            {showGroups ? 'Masquer les groupes' : `Voir les ${overview.groups.length} groupes`}
+            {showGroups ? tr('Masquer les groupes', 'Hide groups') : tr(`Voir les ${overview.groups.length} groupes`, `Show all ${overview.groups.length} groups`)}
           </button>
           <button type="button" className="btn btn--ghost btn--sm" onClick={refreshAll} disabled={loading}>
-            {loading ? 'Actualisation…' : 'Actualiser'}
+            {loading ? tr('Actualisation…', 'Refreshing…') : tr('Actualiser', 'Refresh')}
           </button>
         </div>
         {showGroups && (
@@ -239,15 +241,15 @@ export function ConfigPage() {
 
       <section className="card">
         <header className="card__head">
-          <h2>Clé</h2>
+          <h2>{tr('Clé', 'Key')}</h2>
           <button type="button" className="btn btn--sm" onClick={() => setDialog({ kind: 'add', initialKey: '' })}>
-            + Ajouter une clé
+            {tr('+ Ajouter une clé', '+ Add a key')}
           </button>
         </header>
         <div className="search">
           <input
             className="input mono"
-            placeholder={`Rechercher parmi ${overview.keys.length} clés (ex. enableStayConfigurator)`}
+            placeholder={tr(`Rechercher parmi ${overview.keys.length} clés (ex. enableStayConfigurator)`, `Search ${overview.keys.length} keys (e.g. enableStayConfigurator)`)}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -257,7 +259,7 @@ export function ConfigPage() {
           />
           {searching && query && (
             <ul className="search__results">
-              {results.length === 0 && <li className="muted">Aucune clé ne correspond.</li>}
+              {results.length === 0 && <li className="muted">{tr('Aucune clé ne correspond.', 'No matching key.')}</li>}
               {results.map((k) => (
                 <li key={k.key}>
                   <button
@@ -270,8 +272,8 @@ export function ConfigPage() {
                   >
                     <span className="mono">{k.key}</span>
                     <span className="search__meta">
-                      {k.globalEnvs.length > 0 && <span className="origin origin--global">commun</span>}
-                      {k.brandKeys.length > 0 && <span className="origin origin--brand">spécifique ×{k.brandKeys.length}</span>}
+                      {k.globalEnvs.length > 0 && <span className="origin origin--global">{tr('commun', 'shared')}</span>}
+                      {k.brandKeys.length > 0 && <span className="origin origin--brand">{tr('spécifique', 'specific')} ×{k.brandKeys.length}</span>}
                       <span className="muted small">
                         {k.envs.length}/{overview.environments.length} env
                       </span>
@@ -290,14 +292,14 @@ export function ConfigPage() {
             <h2 className="mono">{selectedKey}</h2>
             <div className="row-actions row-actions--tight">
               <button type="button" className="btn btn--sm" onClick={() => setDialog({ kind: 'duplicate', sources: [{ key: selectedKey }] })}>
-                Dupliquer…
+                {tr('Dupliquer…', 'Duplicate…')}
               </button>
               <button type="button" className="btn btn--sm" disabled={!libKey} onClick={() => setDialog({ kind: 'delete' })}>
-                Supprimer…
+                {tr('Supprimer…', 'Delete…')}
               </button>
             </div>
           </header>
-          {!libKey && <p className="warn-inline">Cette clé n'existe plus dans les groupes lus par les pipelines.</p>}
+          {!libKey && <p className="warn-inline">{tr("Cette clé n'existe plus dans les groupes lus par les pipelines.", 'This key no longer exists in the groups read by the pipelines.')}</p>}
           {matrix?.key === selectedKey ? (
             <KeyMatrix
               matrix={matrix}
@@ -306,12 +308,14 @@ export function ConfigPage() {
               onEdit={(cell, brandKey, env) => setDialog({ kind: 'edit', cell, brandKey, env })}
             />
           ) : (
-            <p className="empty">Lecture…</p>
+            <p className="empty">{tr('Lecture…', 'Loading…')}</p>
           )}
           <p className="muted small legend">
-            Clic sur une valeur pour la modifier. <span className="cell--diff legend__swatch" /> diffère de la majorité
-            de la colonne. « doublon » : la clé existe en commun et en spécifique, la valeur affichée est celle qui
-            s'applique.
+            {tr('Clic sur une valeur pour la modifier.', 'Click a value to edit it.')} <span className="cell--diff legend__swatch" />{' '}
+            {tr(
+              "diffère de la majorité de la colonne. « doublon » : la clé existe en commun et en spécifique, la valeur affichée est celle qui s'applique.",
+              'differs from the column majority. "duplicate": the key exists both as shared and specific; the value shown is the one that applies.',
+            )}
           </p>
         </section>
       )}
@@ -328,10 +332,11 @@ export function ConfigPage() {
       {dialog?.kind === 'add' && <AddKeyDialog {...common} envs={overview.environments} initialKey={dialog.initialKey} />}
       {dialog?.kind === 'delete' && libKey && <DeleteKeyDialog {...common} envs={overview.environments} libKey={libKey} />}
       {dialog?.kind === 'deleteGroup' && (
-        <ChangeDialog {...common} title={`Supprimer ${dialog.group.name}`} intent={{ op: 'deleteGroup', groupId: dialog.group.id }}>
+        <ChangeDialog {...common} title={tr(`Supprimer ${dialog.group.name}`, `Delete ${dialog.group.name}`)} intent={{ op: 'deleteGroup', groupId: dialog.group.id }}>
           <p>
-            Vérifie dans toutes les release pipelines du projet que plus aucun stage ne lit{' '}
-            <strong className="mono">{dialog.group.name}</strong>, puis affiche le récapitulatif.
+            {tr('Vérifie dans toutes les release pipelines du projet que plus aucun stage ne lit', 'Checks every release pipeline in the project to make sure no stage still reads')}{' '}
+            <strong className="mono">{dialog.group.name}</strong>
+            {tr(', puis affiche le récapitulatif.', ', then shows the summary.')}
           </p>
         </ChangeDialog>
       )}
@@ -386,10 +391,10 @@ function GroupsTable({
       <table className="table table--dense">
         <thead>
           <tr>
-            <th>Groupe</th>
+            <th>{tr('Groupe', 'Group')}</th>
             <th>Variables</th>
-            <th>Lu par</th>
-            <th>Modifié</th>
+            <th>{tr('Lu par', 'Read by')}</th>
+            <th>{tr('Modifié', 'Modified')}</th>
             <th />
           </tr>
         </thead>
@@ -405,13 +410,13 @@ function GroupsTable({
               <td>{g.variableCount}</td>
               <td>
                 {g.usedBy.length ? (
-                  <span className="tag tag--ok">{g.usedBy.length} stage(s)</span>
+                  <span className="tag tag--ok">{g.usedBy.length} {g.usedBy.length > 1 ? 'stages' : 'stage'}</span>
                 ) : (
-                  <span className="tag tag--warn">non lié</span>
+                  <span className="tag tag--warn">{tr('non lié', 'unlinked')}</span>
                 )}
               </td>
               <td className="muted small">
-                {g.modifiedOn ? new Date(g.modifiedOn).toLocaleDateString('fr-FR') : '—'}
+                {g.modifiedOn ? new Date(g.modifiedOn).toLocaleDateString(locale()) : '—'}
                 {g.modifiedBy ? ` · ${g.modifiedBy}` : ''}
               </td>
               <td>
@@ -419,10 +424,10 @@ function GroupsTable({
                   type="button"
                   className="btn btn--ghost btn--sm"
                   disabled={g.usedBy.length > 0}
-                  title={g.usedBy.length ? 'Encore lu par une pipeline' : undefined}
+                  title={g.usedBy.length ? tr('Encore lu par une pipeline', 'Still read by a pipeline') : undefined}
                   onClick={() => onDelete(g)}
                 >
-                  Supprimer…
+                  {tr('Supprimer…', 'Delete…')}
                 </button>
               </td>
             </tr>

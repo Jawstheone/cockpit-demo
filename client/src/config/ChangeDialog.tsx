@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { configApi } from '../api';
+import { tr } from '../i18n';
 import { ErrorBox, Modal, Steps, toError } from './Modal';
 import type { ApplyResult, Change, Intent, LibBrand, Plan } from './types';
 
@@ -73,29 +74,29 @@ export function ChangeDialog({
     <>
       {onDuplicate && created.length > 0 && (
         <button type="button" className="btn" onClick={() => onDuplicate(created)}>
-          Dupliquer vers d'autres envs / brands…
+          {tr("Dupliquer vers d'autres envs / brands…", 'Duplicate to other envs / brands…')}
         </button>
       )}
       <button type="button" className="btn btn--primary" onClick={onClose}>
-        Fermer
+        {tr('Fermer', 'Close')}
       </button>
     </>
   ) : plan ? (
     <>
       <button type="button" className="btn btn--ghost" onClick={() => setPlan(null)} disabled={busy}>
-        Retour
+        {tr('Retour', 'Back')}
       </button>
       <button type="button" className="btn btn--primary" onClick={apply} disabled={busy}>
-        {busy ? 'Application…' : 'Confirmer'}
+        {busy ? tr('Application…', 'Applying…') : tr('Confirmer', 'Confirm')}
       </button>
     </>
   ) : (
     <>
       <button type="button" className="btn btn--ghost" onClick={onClose}>
-        Annuler
+        {tr('Annuler', 'Cancel')}
       </button>
       <button type="button" className="btn btn--primary" onClick={review} disabled={busy || !intent}>
-        {busy ? 'Calcul…' : 'Voir le récapitulatif'}
+        {busy ? tr('Calcul…', 'Computing…') : tr('Voir le récapitulatif', 'Review summary')}
       </button>
     </>
   );
@@ -107,12 +108,12 @@ export function ChangeDialog({
       {plan && !result && <PlanView plan={plan} brands={brands} />}
       {result && (
         <>
-          <p className="ok-inline">Appliqué et vérifié.</p>
+          <p className="ok-inline">{tr('Appliqué et vérifié.', 'Applied and verified.')}</p>
           <Steps steps={result.steps} />
           {result.impact.length > 0 && (
             <p className="notice-inline">
-              Les valeurs ne s'appliquent qu'à une <strong>nouvelle release</strong> : utilise le bandeau
-              « À appliquer » de la page.
+              {tr("Les valeurs ne s'appliquent qu'à une", 'Values only apply to a')} <strong>{tr('nouvelle release', 'new release')}</strong>
+              {tr(' : utilise le bandeau « À appliquer » de la page.', ': use the "To apply" banner on the page.')}
             </p>
           )}
         </>
@@ -122,7 +123,7 @@ export function ChangeDialog({
   );
 }
 
-const ACTION_LABEL = { update: 'modifiée', add: 'ajoutée', delete: 'supprimée' } as const;
+const actionLabel = () => ({ update: tr('modifiée', 'updated'), add: tr('ajoutée', 'added'), delete: tr('supprimée', 'deleted') }) as const;
 
 export function PlanView({ plan, brands }: { plan: Plan; brands: LibBrand[] }) {
   const name = (key: string) => brands.find((b) => b.key === key)?.name ?? key;
@@ -130,9 +131,10 @@ export function PlanView({ plan, brands }: { plan: Plan; brands: LibBrand[] }) {
     <div className="plan">
       {plan.groupDelete && (
         <p>
-          Le groupe <strong className="mono">{plan.groupDelete.groupName}</strong> ({plan.groupDelete.variableCount}{' '}
-          variables) va être <strong className="ko">supprimé</strong>. Aucune release pipeline ne le lit ; une
-          sauvegarde JSON est écrite dans <code>backups/</code> avant la suppression.
+          {tr('Le groupe', 'The group')} <strong className="mono">{plan.groupDelete.groupName}</strong> ({plan.groupDelete.variableCount}{' '}
+          variables) {tr('va être', 'will be')} <strong className="ko">{tr('supprimé', 'deleted')}</strong>.{' '}
+          {tr('Aucune release pipeline ne le lit ; une sauvegarde JSON est écrite dans', 'No release pipeline reads it; a JSON backup is written to')} <code>backups/</code>{' '}
+          {tr('avant la suppression.', 'before deletion.')}
         </p>
       )}
 
@@ -141,10 +143,10 @@ export function PlanView({ plan, brands }: { plan: Plan; brands: LibBrand[] }) {
           <table className="table table--dense">
             <thead>
               <tr>
-                <th>Groupe</th>
+                <th>{tr('Groupe', 'Group')}</th>
                 <th>Variable</th>
-                <th>Avant</th>
-                <th>Après</th>
+                <th>{tr('Avant', 'Before')}</th>
+                <th>{tr('Après', 'After')}</th>
               </tr>
             </thead>
             <tbody>
@@ -152,7 +154,7 @@ export function PlanView({ plan, brands }: { plan: Plan; brands: LibBrand[] }) {
                 <tr key={`${c.groupId}|${c.variableName}`}>
                   <td className="mono small">{c.groupName}</td>
                   <td className="mono small">
-                    {c.variableName} <span className={`tag tag--${c.action === 'delete' ? 'ko' : c.action === 'add' ? 'ok' : 'warn'}`}>{ACTION_LABEL[c.action]}</span>
+                    {c.variableName} <span className={`tag tag--${c.action === 'delete' ? 'ko' : c.action === 'add' ? 'ok' : 'warn'}`}>{actionLabel()[c.action]}</span>
                   </td>
                   <td className="mono small value-cell">{c.before ?? <span className="muted">—</span>}</td>
                   <td className="mono small value-cell">{c.after ?? <span className="muted">—</span>}</td>
@@ -165,12 +167,12 @@ export function PlanView({ plan, brands }: { plan: Plan; brands: LibBrand[] }) {
 
       {plan.impact.length > 0 && (
         <div className="impact">
-          <strong>Touché :</strong>
+          <strong>{tr('Touché :', 'Affected:')}</strong>
           <ul>
             {plan.impact.map((i) => (
               <li key={i.env}>
                 <strong>{i.env}</strong> —{' '}
-                {i.brandKeys.length === brands.length ? `les ${brands.length} brands` : i.brandKeys.map(name).join(', ')}
+                {i.brandKeys.length === brands.length ? tr(`les ${brands.length} brands`, `all ${brands.length} brands`) : i.brandKeys.map(name).join(', ')}
               </li>
             ))}
           </ul>
@@ -184,8 +186,10 @@ export function PlanView({ plan, brands }: { plan: Plan; brands: LibBrand[] }) {
       ))}
 
       <p className="notice-inline">
-        Rien n'est déployé ici : les releases existantes gardent leurs anciennes valeurs. Il faudra créer une
-        nouvelle release.
+        {tr(
+          "Rien n'est déployé ici : les releases existantes gardent leurs anciennes valeurs. Il faudra créer une nouvelle release.",
+          'Nothing is deployed here: existing releases keep their old values. A new release will be needed.',
+        )}
       </p>
     </div>
   );

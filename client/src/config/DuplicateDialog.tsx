@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { configApi } from '../api';
+import { tr } from '../i18n';
 import { ChangeDialog } from './ChangeDialog';
 import { InlineValue, jsonError } from './GroupEditor';
 import { ErrorBox, Modal, toError } from './Modal';
@@ -101,8 +102,8 @@ export function DuplicateDialog({
 
   if (!sheets) {
     return (
-      <Modal title="Dupliquer" onClose={onClose}>
-        {error ? <ErrorBox error={error} /> : <p className="empty">Lecture…</p>}
+      <Modal title={tr('Dupliquer', 'Duplicate')} onClose={onClose}>
+        {error ? <ErrorBox error={error} /> : <p className="empty">{tr('Lecture…', 'Loading…')}</p>}
       </Modal>
     );
   }
@@ -110,7 +111,7 @@ export function DuplicateDialog({
   const sheet = sheets[active];
   const { grid, source, draft } = sheet;
   const sourceValue = source ? (cellAt(grid, source)?.value ?? null) : null;
-  const rowName = (row: string) => (row === COMMON ? 'Commune' : (brands.find((b) => b.key === row)?.name ?? row));
+  const rowName = (row: string) => (row === COMMON ? tr('Commune', 'Shared') : (brands.find((b) => b.key === row)?.name ?? row));
   const update = (patch: Partial<Sheet>) => setSheets((all) => ({ ...all, [active]: { ...all![active], ...patch } }));
   const setCell = (id: string, value: string) => update({ draft: { ...draft, [id]: value } });
   const clearCell = (id: string) => update({ draft: Object.fromEntries(Object.entries(draft).filter(([k]) => k !== id)) });
@@ -134,12 +135,12 @@ export function DuplicateDialog({
 
   const items = keys.flatMap((k) => changesOf(sheets[k]));
   const bad = items.find((i) => jsonError(i.value));
-  const invalid = bad ? `${bad.key} — ${rowName(rowId(bad.brandKey))} · ${bad.env} : JSON invalide` : null;
+  const invalid = bad ? `${bad.key} — ${rowName(rowId(bad.brandKey))} · ${bad.env}${tr(' : JSON invalide', ': invalid JSON')}` : null;
   const intent: Intent | null = invalid || !items.length ? null : { op: 'copy', items };
 
   return (
     <ChangeDialog
-      title={keys.length > 1 ? `Dupliquer ${keys.length} clés` : `Dupliquer ${keys[0]}`}
+      title={keys.length > 1 ? tr(`Dupliquer ${keys.length} clés`, `Duplicate ${keys.length} keys`) : tr(`Dupliquer ${keys[0]}`, `Duplicate ${keys[0]}`)}
       intent={intent}
       invalid={invalid}
       brands={brands}
@@ -158,9 +159,9 @@ export function DuplicateDialog({
       )}
 
       <label className="field">
-        <span className="field__label">Valeur à dupliquer</span>
+        <span className="field__label">{tr('Valeur à dupliquer', 'Value to duplicate')}</span>
         <select className="input mono" value={source} onChange={(e) => update({ source: e.target.value })}>
-          {!source && <option value="">Cette clé n'existe nulle part</option>}
+          {!source && <option value="">{tr("Cette clé n'existe nulle part", 'This key does not exist anywhere')}</option>}
           {grid.rows.flatMap((r) =>
             envs
               .filter((e) => r.cells[e.key]?.value != null)
@@ -168,7 +169,7 @@ export function DuplicateDialog({
                 const value = r.cells[e.key].value!;
                 return (
                   <option key={cellId(rowId(r.brandKey), e.key)} value={cellId(rowId(r.brandKey), e.key)}>
-                    {rowName(rowId(r.brandKey))} · {e.key} : {value.length > 50 ? `${value.slice(0, 48)}…` : value || '(vide)'}
+                    {rowName(rowId(r.brandKey))} · {e.key}{tr(' : ', ': ')}{value.length > 50 ? `${value.slice(0, 48)}…` : value || tr('(vide)', '(empty)')}
                   </option>
                 );
               }),
@@ -178,7 +179,7 @@ export function DuplicateDialog({
 
       <div className="dup-bulk">
         <div className="checks">
-          <strong className="small">Vers</strong>
+          <strong className="small">{tr('Vers', 'To')}</strong>
           {envs.map((e) => (
             <label key={e.key} className="check">
               <input type="checkbox" checked={bulkEnvs.includes(e.key)} onChange={() => setBulkEnvs((l) => toggle(l, e.key))} />
@@ -187,10 +188,10 @@ export function DuplicateDialog({
           ))}
         </div>
         <div className="checks">
-          <strong className="small">Pour</strong>
+          <strong className="small">{tr('Pour', 'For')}</strong>
           <label className="check">
             <input type="checkbox" checked={bulkRows.includes(COMMON)} onChange={() => setBulkRows((l) => toggle(l, COMMON))} />
-            Commune
+            {tr('Commune', 'Shared')}
           </label>
           <label className="check check--all">
             <input
@@ -203,7 +204,7 @@ export function DuplicateDialog({
                 ])
               }
             />
-            Toutes les brands
+            {tr('Toutes les brands', 'All brands')}
           </label>
           {brands.map((b) => (
             <label key={b.key} className="check">
@@ -214,19 +215,19 @@ export function DuplicateDialog({
         </div>
         <div className="row-actions row-actions--tight">
           <button type="button" className="btn btn--sm" onClick={fill} disabled={sourceValue === null || !bulkRows.length || !bulkEnvs.length}>
-            Remplir les cases
+            {tr('Remplir les cases', 'Fill cells')}
           </button>
           <label className="check">
             <input type="checkbox" checked={overwrite} onChange={() => setOverwrite((o) => !o)} />
-            Remplacer aussi les valeurs existantes
+            {tr('Remplacer aussi les valeurs existantes', 'Also replace existing values')}
           </label>
         </div>
       </div>
 
       <div className="group-toolbar">
-        <span className={`tag ${items.length ? 'tag--warn' : ''}`}>{items.length} écriture(s) prévue(s)</span>
+        <span className={`tag ${items.length ? 'tag--warn' : ''}`}>{items.length > 1 ? tr(`${items.length} écritures prévues`, `${items.length} planned writes`) : tr(`${items.length} écriture prévue`, `${items.length} planned write`)}</span>
         <button type="button" className="btn btn--ghost btn--sm" onClick={() => update({ draft: {} })} disabled={!Object.keys(draft).length}>
-          Tout vider
+          {tr('Tout vider', 'Clear all')}
         </button>
       </div>
 
@@ -234,7 +235,7 @@ export function DuplicateDialog({
         <table className="table matrix dup-grid">
           <thead>
             <tr>
-              <th>Portée</th>
+              <th>{tr('Portée', 'Scope')}</th>
               {envs.map((e) => (
                 <th key={e.key}>{e.key}</th>
               ))}
@@ -252,7 +253,7 @@ export function DuplicateDialog({
                     if (cell.error) {
                       return (
                         <td key={e.key} className="muted small" title={cell.error}>
-                          indisponible
+                          {tr('indisponible', 'unavailable')}
                         </td>
                       );
                     }
@@ -261,7 +262,7 @@ export function DuplicateDialog({
                       return (
                         <td key={e.key}>
                           <button type="button" className="btn btn--ghost btn--sm" title={cell.groupName ?? undefined} onClick={() => setCell(id, sourceValue ?? '')}>
-                            + créer
+                            {tr('+ créer', '+ create')}
                           </button>
                         </td>
                       );
@@ -273,9 +274,9 @@ export function DuplicateDialog({
                         <InlineValue value={value} original={cell.value ?? sourceValue} onChange={(v) => setCell(id, v)} />
                         {dirty && (
                           <span className="dup-cell__meta small">
-                            {cell.value === null ? 'à créer' : 'modifiée'}
+                            {cell.value === null ? tr('à créer', 'to create') : tr('modifiée', 'modified')}
                             <button type="button" className="linkish linkish--inline" onClick={() => clearCell(id)}>
-                              {cell.value === null ? 'retirer' : 'annuler'}
+                              {cell.value === null ? tr('retirer', 'remove') : tr('annuler', 'undo')}
                             </button>
                           </span>
                         )}

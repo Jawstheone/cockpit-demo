@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { configApi } from '../api';
+import { locale, tr } from '../i18n';
 import { ChangeDialog } from './ChangeDialog';
 import { ErrorBox, Modal, toError } from './Modal';
 import type { ApplyResult, Change, GroupDetail, Intent, LibBrand } from './types';
@@ -12,7 +13,7 @@ export function jsonError(value: string) {
     JSON.parse(value);
     return null;
   } catch {
-    return 'JSON invalide';
+    return tr('JSON invalide', 'Invalid JSON');
   }
 }
 
@@ -75,8 +76,8 @@ export function GroupEditor({
 
   if (!group) {
     return (
-      <Modal title="Librairie" onClose={onClose}>
-        {error ? <ErrorBox error={error} /> : <p className="empty">Lecture…</p>}
+      <Modal title={tr('Librairie', 'Library')} onClose={onClose}>
+        {error ? <ErrorBox error={error} /> : <p className="empty">{tr('Lecture…', 'Loading…')}</p>}
       </Modal>
     );
   }
@@ -89,8 +90,8 @@ export function GroupEditor({
 
   const invalid =
     [...Object.values(changedSet), ...Object.values(addMap)].map(jsonError).find(Boolean) ??
-    (added.some((a) => !a.name.trim() && a.value) ? 'Une nouvelle variable n’a pas de nom.' : null) ??
-    (new Set(added.map((a) => a.name.trim())).size !== added.length ? 'Deux nouvelles variables ont le même nom.' : null);
+    (added.some((a) => !a.name.trim() && a.value) ? tr('Une nouvelle variable n’a pas de nom.', 'A new variable has no name.') : null) ??
+    (new Set(added.map((a) => a.name.trim())).size !== added.length ? tr('Deux nouvelles variables ont le même nom.', 'Two new variables have the same name.') : null);
 
   const intent: Intent | null =
     readOnly || invalid || !count
@@ -111,19 +112,21 @@ export function GroupEditor({
       wide
     >
       <p className="muted small">
-        {group.description || 'Sans description'} · {group.variables.length} variables
-        {group.modifiedOn && ` · modifié le ${new Date(group.modifiedOn).toLocaleString('fr-FR')}`}
-        {group.modifiedBy && ` par ${group.modifiedBy}`}
+        {group.description || tr('Sans description', 'No description')} · {group.variables.length} variables
+        {group.modifiedOn && tr(` · modifié le ${new Date(group.modifiedOn).toLocaleString(locale())}`, ` · modified on ${new Date(group.modifiedOn).toLocaleString(locale())}`)}
+        {group.modifiedBy && tr(` par ${group.modifiedBy}`, ` by ${group.modifiedBy}`)}
       </p>
       {readOnly && (
         <div className="banner banner--warn">
-          Ce groupe contient une variable secrète : Azure ne renvoie pas sa valeur, une écriture l'effacerait. Lecture
-          seule ici, à modifier dans le portail.
+          {tr(
+            "Ce groupe contient une variable secrète : Azure ne renvoie pas sa valeur, une écriture l'effacerait. Lecture seule ici, à modifier dans le portail.",
+            'This group contains a secret variable: Azure does not return its value, so a write would erase it. Read-only here; edit it in the portal.',
+          )}
         </div>
       )}
       <div className="group-toolbar">
-        <input className="input" placeholder="Filtrer par nom ou valeur" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        <span className={`tag ${count ? 'tag--warn' : ''}`}>{count} modification(s) en attente</span>
+        <input className="input" placeholder={tr('Filtrer par nom ou valeur', 'Filter by name or value')} value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <span className={`tag ${count ? 'tag--warn' : ''}`}>{count > 1 ? tr(`${count} modifications en attente`, `${count} pending changes`) : tr(`${count} modification en attente`, `${count} pending change`)}</span>
       </div>
 
       <div className="table-wrap group-editor">
@@ -131,7 +134,7 @@ export function GroupEditor({
           <thead>
             <tr>
               <th>Variable</th>
-              <th>Valeur</th>
+              <th>{tr('Valeur', 'Value')}</th>
               <th />
             </tr>
           </thead>
@@ -154,7 +157,7 @@ export function GroupEditor({
                   </td>
                   <td className="row-buttons">
                     {dirty && (
-                      <button type="button" className="btn btn--ghost btn--sm" title="Annuler la modification" onClick={() => setEdits(({ [v.name]: _, ...rest }) => rest)}>
+                      <button type="button" className="btn btn--ghost btn--sm" title={tr('Annuler la modification', 'Undo change')} onClick={() => setEdits(({ [v.name]: _, ...rest }) => rest)}>
                         ↺
                       </button>
                     )}
@@ -163,10 +166,10 @@ export function GroupEditor({
                         type="button"
                         className="btn btn--ghost btn--sm"
                         disabled={count > 0}
-                        title={count ? 'Applique ou annule d’abord les modifications en attente' : 'Dupliquer vers d’autres environnements ou brands'}
+                        title={count ? tr('Applique ou annule d’abord les modifications en attente', 'Apply or discard pending changes first') : tr('Dupliquer vers d’autres environnements ou brands', 'Duplicate to other environments or brands')}
                         onClick={() => onDuplicateRow(v.name)}
                       >
-                        Dupliquer…
+                        {tr('Dupliquer…', 'Duplicate…')}
                       </button>
                     )}
                     {!readOnly && (
@@ -175,7 +178,7 @@ export function GroupEditor({
                         className="btn btn--ghost btn--sm"
                         onClick={() => setRemoved((r) => (isRemoved ? r.filter((n) => n !== v.name) : [...r, v.name]))}
                       >
-                        {isRemoved ? 'Garder' : 'Supprimer'}
+                        {isRemoved ? tr('Garder', 'Keep') : tr('Supprimer', 'Delete')}
                       </button>
                     )}
                   </td>
@@ -187,7 +190,7 @@ export function GroupEditor({
                 <td>
                   <input
                     className="input input--inline mono"
-                    placeholder={`${prefixHint}clientServerAppConfig.maCle`}
+                    placeholder={`${prefixHint}clientServerAppConfig.${tr('maCle', 'myKey')}`}
                     value={a.name}
                     onChange={(e) => setAdded((all) => all.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
                     autoFocus
@@ -196,14 +199,14 @@ export function GroupEditor({
                 <td>
                   <input
                     className="input input--inline mono"
-                    placeholder="valeur"
+                    placeholder={tr('valeur', 'value')}
                     value={a.value}
                     onChange={(e) => setAdded((all) => all.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
                   />
                 </td>
                 <td className="row-buttons">
                   <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAdded((all) => all.filter((_, j) => j !== i))}>
-                    Retirer
+                    {tr('Retirer', 'Remove')}
                   </button>
                 </td>
               </tr>
@@ -211,7 +214,7 @@ export function GroupEditor({
             {rows.length === 0 && !added.length && (
               <tr>
                 <td colSpan={3} className="muted">
-                  Aucune variable ne correspond.
+                  {tr('Aucune variable ne correspond.', 'No matching variable.')}
                 </td>
               </tr>
             )}
@@ -220,7 +223,7 @@ export function GroupEditor({
       </div>
       {!readOnly && (
         <button type="button" className="btn btn--sm group-add" onClick={() => setAdded((all) => [...all, { name: prefixHint, value: '' }])}>
-          + Ajouter une variable
+          {tr('+ Ajouter une variable', '+ Add a variable')}
         </button>
       )}
       <ErrorBox error={error} />

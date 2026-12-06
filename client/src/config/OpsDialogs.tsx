@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { safeHref } from '../safeUrl';
 import { configApi } from '../api';
+import { locale, tr } from '../i18n';
 import { ErrorBox, Modal, Steps, toError } from './Modal';
 import type { LibBrand, LibEnv, ReleaseOptions, ReleaseResults, SplitPlan } from './types';
 
@@ -37,43 +38,44 @@ export function SplitDialog({ env, onClose, onDone }: { env: string; onClose: ()
 
   return (
     <Modal
-      title={`Découper les librairies — ${env}`}
+      title={tr(`Découper les librairies — ${env}`, `Split libraries — ${env}`)}
       onClose={onClose}
       wide
       footer={
         steps ? (
           <button type="button" className="btn btn--primary" onClick={onClose}>
-            Fermer
+            {tr('Fermer', 'Close')}
           </button>
         ) : (
           <>
             <button type="button" className="btn btn--ghost" onClick={onClose}>
-              Annuler
+              {tr('Annuler', 'Cancel')}
             </button>
             <button type="button" className="btn btn--primary" onClick={run} disabled={!canRun || busy}>
-              {busy ? 'Découpage…' : createOnly ? 'Confirmer : créer les groupes' : 'Confirmer le découpage'}
+              {busy ? tr('Découpage…', 'Splitting…') : createOnly ? tr('Confirmer : créer les groupes', 'Confirm: create groups') : tr('Confirmer le découpage', 'Confirm split')}
             </button>
           </>
         )
       }
     >
-      {!plan && !error && <p className="empty">Lecture du groupe source et des 7 pipelines…</p>}
+      {!plan && !error && <p className="empty">{tr('Lecture du groupe source et des 7 pipelines…', 'Reading the source group and the 7 pipelines…')}</p>}
       {plan && !steps && (
         <div className="plan">
           {plan.done ? (
-            <p className="ok-inline">Rien à faire : les 7 pipelines lisent déjà les groupes découpés sur {plan.stage}.</p>
+            <p className="ok-inline">{tr(`Rien à faire : les 7 pipelines lisent déjà les groupes découpés sur ${plan.stage}.`, `Nothing to do: all 7 pipelines already read the split groups on ${plan.stage}.`)}</p>
           ) : (
             <>
               <p>
-                Source : <strong className="mono">{plan.sourceName}</strong>
-                {plan.source && ` (${plan.source.count} variables)`}. Elle n'est jamais modifiée : c'est le chemin de
-                retour.
+                {tr('Source : ', 'Source: ')}
+                <strong className="mono">{plan.sourceName}</strong>
+                {plan.source && ` (${plan.source.count} variables)`}.{' '}
+                {tr("Elle n'est jamais modifiée : c'est le chemin de retour.", 'It is never modified: it is the rollback path.')}
               </p>
-              <h3>Groupes</h3>
+              <h3>{tr('Groupes', 'Groups')}</h3>
               <ul className="plain">
                 {plan.groups.map((g) => (
                   <li key={g.name}>
-                    <span className={`tag ${g.exists ? 'tag--ok' : 'tag--warn'}`}>{g.exists ? 'existe' : 'à créer'}</span>{' '}
+                    <span className={`tag ${g.exists ? 'tag--ok' : 'tag--warn'}`}>{g.exists ? tr('existe', 'exists') : tr('à créer', 'to create')}</span>{' '}
                     <span className="mono">{g.name}</span> <span className="muted">({g.count} variables)</span>
                   </li>
                 ))}
@@ -82,7 +84,7 @@ export function SplitDialog({ env, onClose, onDone }: { env: string; onClose: ()
               <ul className="plain">
                 {plan.pipelines.map((p) => (
                   <li key={p.name}>
-                    <span className={`tag ${p.linked ? 'tag--ok' : 'tag--warn'}`}>{p.linked ? 'déjà lié' : 'à lier'}</span>{' '}
+                    <span className={`tag ${p.linked ? 'tag--ok' : 'tag--warn'}`}>{p.linked ? tr('déjà lié', 'already linked') : tr('à lier', 'to link')}</span>{' '}
                     <span className="mono">{p.name}</span>
                     {!p.linked && <span className="muted"> → -Global + -{p.label}</span>}
                   </li>
@@ -97,12 +99,15 @@ export function SplitDialog({ env, onClose, onDone }: { env: string; onClose: ()
                 <>
                   <label className="check">
                     <input type="checkbox" checked={createOnly} onChange={() => setCreateOnly((c) => !c)} />
-                    Créer et vérifier les groupes seulement, sans lier les {toLink.length} pipelines
+                    {tr(
+                      `Créer et vérifier les groupes seulement, sans lier les ${toLink.length} pipelines`,
+                      `Only create and verify the groups, without linking the ${toLink.length} pipelines`,
+                    )}
                   </label>
                   <p className="notice-inline">
-                    Chaque pipeline est sauvegardée dans <code>backups/</code>, modifiée, puis relue : arrêt au premier
-                    écart. Pour revenir en arrière : relier {plan.sourceName} sur le stage (Edit &gt; Variables &gt;
-                    Variable groups).
+                    {tr('Chaque pipeline est sauvegardée dans', 'Each pipeline is backed up to')} <code>backups/</code>
+                    {tr(', modifiée, puis relue : arrêt au premier écart. Pour revenir en arrière : relier', ', modified, then read back: stops at the first mismatch. To roll back: relink')}{' '}
+                    {plan.sourceName} {tr('sur le stage', 'on the stage')} (Edit &gt; Variables &gt; Variable groups).
                   </p>
                 </>
               )}
@@ -112,9 +117,14 @@ export function SplitDialog({ env, onClose, onDone }: { env: string; onClose: ()
       )}
       {steps && (
         <>
-          <p className="ok-inline">Terminé et vérifié.</p>
+          <p className="ok-inline">{tr('Terminé et vérifié.', 'Done and verified.')}</p>
           <Steps steps={steps} />
-          <p className="notice-inline">Prochaine étape : créer de nouvelles releases (une release existante garde ses anciens liens).</p>
+          <p className="notice-inline">
+            {tr(
+              'Prochaine étape : créer de nouvelles releases (une release existante garde ses anciens liens).',
+              'Next step: create new releases (an existing release keeps its old links).',
+            )}
+          </p>
         </>
       )}
       <ErrorBox error={error} />
@@ -183,34 +193,34 @@ export function ReleaseDialog({
 
   const footer = results ? (
     <button type="button" className="btn btn--primary" onClick={onClose}>
-      Fermer
+      {tr('Fermer', 'Close')}
     </button>
   ) : confirming ? (
     <>
       <button type="button" className="btn btn--ghost" onClick={() => setConfirming(false)} disabled={busy}>
-        Retour
+        {tr('Retour', 'Back')}
       </button>
       <button type="button" className="btn btn--primary" onClick={run} disabled={busy}>
-        {busy ? 'Création…' : 'Confirmer'}
+        {busy ? tr('Création…', 'Creating…') : tr('Confirmer', 'Confirm')}
       </button>
     </>
   ) : (
     <>
       <button type="button" className="btn btn--ghost" onClick={onClose}>
-        Annuler
+        {tr('Annuler', 'Cancel')}
       </button>
       <button type="button" className="btn btn--primary" onClick={() => setConfirming(true)} disabled={!targets.length || !version}>
-        Voir le récapitulatif
+        {tr('Voir le récapitulatif', 'Review summary')}
       </button>
     </>
   );
 
   return (
-    <Modal title="Créer de nouvelles releases" onClose={onClose} footer={footer} wide={!!results}>
+    <Modal title={tr('Créer de nouvelles releases', 'Create new releases')} onClose={onClose} footer={footer} wide={!!results}>
       {!confirming && !results && (
         <>
           <div className="field">
-            <span className="field__label">Environnement</span>
+            <span className="field__label">{tr('Environnement', 'Environment')}</span>
             <div className="segmented">
               {envs.map((e) => (
                 <button key={e.key} type="button" className={`segmented__item ${env === e.key ? 'is-on' : ''}`} onClick={() => setEnv(e.key)}>
@@ -219,15 +229,15 @@ export function ReleaseDialog({
               ))}
             </div>
           </div>
-          {!options && !error && <p className="empty">Lecture des releases…</p>}
+          {!options && !error && <p className="empty">{tr('Lecture des releases…', 'Reading releases…')}</p>}
           {options && (
             <>
               <label className="field">
-                <span className="field__label">Version (par défaut : celle de la dernière release créée)</span>
+                <span className="field__label">{tr('Version (par défaut : celle de la dernière release créée)', 'Version (default: that of the latest release created)')}</span>
                 <select className="input mono" value={version} onChange={(e) => setVersion(e.target.value)}>
                   {options.versions.map((v) => (
                     <option key={v.version} value={v.version}>
-                      {v.version} — {new Date(v.createdOn).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                      {v.version} — {new Date(v.createdOn).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                       {v.availableIn.length < brands.length ? ` (${v.availableIn.length}/${brands.length} brands)` : ''}
                     </option>
                   ))}
@@ -247,19 +257,21 @@ export function ReleaseDialog({
                         }
                       />
                       {name(b.brandKey)}
-                      <span className="muted small mono">{b.error ? 'erreur' : available(b.brandKey) ? `dernière : ${b.latest ?? '—'}` : 'version absente'}</span>
+                      <span className="muted small mono">{b.error ? tr('erreur', 'error') : available(b.brandKey) ? tr(`dernière : ${b.latest ?? '—'}`, `latest: ${b.latest ?? '—'}`) : tr('version absente', 'version missing')}</span>
                     </label>
                   ))}
                 </div>
               </div>
               <label className="check">
                 <input type="checkbox" checked={deploy} onChange={() => setDeploy((d) => !d)} />
-                Déployer ensuite le stage <strong>{stage}</strong>
+                {tr('Déployer ensuite le stage', 'Then deploy the stage')} <strong>{stage}</strong>
               </label>
               {env === 'Production' && (
                 <p className="notice-inline">
-                  Production se lit sur le stage de pré-production. Sans déploiement ici, la nouvelle release devient
-                  la cible de l'onglet Release (suivi live et health check). Le swap n'est jamais déclenché.
+                  {tr(
+                    "Production se lit sur le stage de pré-production. Sans déploiement ici, la nouvelle release devient la cible de l'onglet Release (suivi live et health check). Le swap n'est jamais déclenché.",
+                    'Production is read from the pre-production stage. Without a deployment here, the new release becomes the target of the Release tab (live tracking and health check). The production swap is never triggered.',
+                  )}
                 </p>
               )}
             </>
@@ -270,14 +282,15 @@ export function ReleaseDialog({
       {confirming && !results && (
         <div className="plan">
           <p>
-            Créer <strong>{targets.length}</strong> release(s) en <strong className="mono">{version}</strong>, tous les
-            stages en manuel (rien ne part tout seul)
+            {tr('Créer', 'Create')} <strong>{targets.length}</strong> {targets.length > 1 ? 'releases' : 'release'} {tr('en', 'at')}{' '}
+            <strong className="mono">{version}</strong>
+            {tr(', tous les stages en manuel (rien ne part tout seul)', ', all stages set to manual (nothing starts on its own)')}
             {deploy ? (
               <>
-                , puis déployer le stage <strong>{stage}</strong>.
+                {tr(', puis déployer le stage', ', then deploy the stage')} <strong>{stage}</strong>.
               </>
             ) : (
-              '. Aucun déploiement.'
+              tr('. Aucun déploiement.', '. No deployment.')
             )}
           </p>
           <ul className="plain">
@@ -295,7 +308,7 @@ export function ReleaseDialog({
               <tr>
                 <th>Brand</th>
                 <th>Release</th>
-                <th>Résultat</th>
+                <th>{tr('Résultat', 'Result')}</th>
               </tr>
             </thead>
             <tbody>
@@ -313,7 +326,7 @@ export function ReleaseDialog({
                   </td>
                   <td>
                     {r.ok ? (
-                      <span className="tag tag--ok">{r.deployed ? `créée, ${stage} lancé` : 'créée'}</span>
+                      <span className="tag tag--ok">{r.deployed ? tr(`créée, ${stage} lancé`, `created, ${stage} started`) : tr('créée', 'created')}</span>
                     ) : (
                       <span className="ko small">{r.error}</span>
                     )}
@@ -322,7 +335,7 @@ export function ReleaseDialog({
               ))}
             </tbody>
           </table>
-          <p className="notice-inline">Le suivi des déploiements se fait sur Azure (liens ci-dessus).</p>
+          <p className="notice-inline">{tr('Le suivi des déploiements se fait sur Azure (liens ci-dessus).', 'Deployments are tracked in Azure (links above).')}</p>
         </div>
       )}
       <ErrorBox error={error} />

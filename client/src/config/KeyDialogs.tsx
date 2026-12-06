@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { tr } from '../i18n';
 import { ChangeDialog } from './ChangeDialog';
 import type { ApplyResult, Change, Intent, LibBrand, LibEnv, LibKey, PresentCell, Scope } from './types';
 
@@ -11,7 +12,7 @@ function jsonError(value: string) {
     JSON.parse(value);
     return null;
   } catch (err) {
-    return `JSON invalide : ${(err as Error).message}`;
+    return tr(`JSON invalide : ${(err as Error).message}`, `Invalid JSON: ${(err as Error).message}`);
   }
 }
 
@@ -57,7 +58,7 @@ export function EditValueDialog({
   const [value, setValue] = useState(cell.value ?? '');
   const [asText, setAsText] = useState(false);
   const bool = isBool(cell.value) && !asText;
-  const invalid = cell.isSecret ? 'Variable secrète : à modifier dans le portail Azure.' : jsonError(value);
+  const invalid = cell.isSecret ? tr('Variable secrète : à modifier dans le portail Azure.', 'Secret variable: edit it in the Azure portal.') : jsonError(value);
   const intent: Intent | null =
     invalid || value === cell.value
       ? null
@@ -66,26 +67,26 @@ export function EditValueDialog({
   return (
     <ChangeDialog title={`${matrixKey} — ${brand.name} · ${env}`} intent={intent} invalid={invalid} {...common}>
       <dl className="facts">
-        <dt>Groupe</dt>
+        <dt>{tr('Groupe', 'Group')}</dt>
         <dd className="mono">{cell.groupName}</dd>
         <dt>Variable</dt>
         <dd className="mono">{cell.variableName}</dd>
-        <dt>Portée</dt>
+        <dt>{tr('Portée', 'Scope')}</dt>
         <dd>
           {cell.origin === 'global' ? (
-            <span className="warn">Commune : la modifier touche toutes les brands qui lisent ce groupe en {env}.</span>
+            <span className="warn">{tr(`Commune : la modifier touche toutes les brands qui lisent ce groupe en ${env}.`, `Shared: changing it affects every brand that reads this group in ${env}.`)}</span>
           ) : (
-            <>Spécifique à {brand.name}, en {env} uniquement.</>
+            <>{tr(`Spécifique à ${brand.name}, en ${env} uniquement.`, `Specific to ${brand.name}, in ${env} only.`)}</>
           )}
         </dd>
         {cell.shadowed.length > 0 && (
           <>
-            <dt>Aussi définie</dt>
+            <dt>{tr('Aussi définie', 'Also defined')}</dt>
             <dd>
               {cell.shadowed.map((h) => (
                 <div key={`${h.groupId}|${h.variableName}`} className="small">
-                  <span className="mono">{h.groupName}</span> : <span className="mono">{h.value}</span>{' '}
-                  <span className="muted">(ignorée ici)</span>
+                  <span className="mono">{h.groupName}</span>{tr(' : ', ': ')}<span className="mono">{h.value}</span>{' '}
+                  <span className="muted">{tr('(ignorée ici)', '(ignored here)')}</span>
                 </div>
               ))}
             </dd>
@@ -94,10 +95,10 @@ export function EditValueDialog({
       </dl>
       <label className="field">
         <span className="field__label">
-          Nouvelle valeur
+          {tr('Nouvelle valeur', 'New value')}
           {isBool(cell.value) && (
             <button type="button" className="linkish linkish--inline" onClick={() => setAsText((t) => !t)}>
-              {asText ? 'interrupteur' : 'saisie libre'}
+              {asText ? tr('interrupteur', 'toggle') : tr('saisie libre', 'free text')}
             </button>
           )}
         </span>
@@ -123,7 +124,7 @@ function BrandChecks({
     <div className="checks">
       <label className="check check--all">
         <input type="checkbox" checked={all} onChange={() => onChange(all ? [] : brands.map((b) => b.key))} />
-        Toutes
+        {tr('Toutes', 'All')}
       </label>
       {brands.map((b) => (
         <label key={b.key} className="check">
@@ -163,10 +164,10 @@ function ScopeChoice({ scope, onChange }: { scope: Scope; onChange: (s: Scope) =
   return (
     <div className="segmented">
       <button type="button" className={`segmented__item ${scope === 'global' ? 'is-on' : ''}`} onClick={() => onChange('global')}>
-        Commune (groupe Global)
+        {tr('Commune (groupe Global)', 'Shared (Global group)')}
       </button>
       <button type="button" className={`segmented__item ${scope === 'brand' ? 'is-on' : ''}`} onClick={() => onChange('brand')}>
-        Spécifique (groupe de la brand)
+        {tr('Spécifique (groupe de la brand)', 'Specific (brand group)')}
       </button>
     </div>
   );
@@ -190,13 +191,13 @@ export function AddKeyDialog({
   const invalid = !trimmed
     ? null
     : /\s/.test(trimmed)
-      ? 'Pas d’espace dans le nom de clé.'
+      ? tr('Pas d’espace dans le nom de clé.', 'No spaces in the key name.')
       : prefixes.some((p) => trimmed.startsWith(p))
-        ? 'N’écris pas le préfixe : choisis « Spécifique » et les brands.'
+        ? tr('N’écris pas le préfixe : choisis « Spécifique » et les brands.', 'Do not type the prefix: choose "Specific" and the brands.')
         : scope === 'brand' && !brandKeys.length
-          ? 'Choisis au moins une brand.'
+          ? tr('Choisis au moins une brand.', 'Choose at least one brand.')
           : !envKeys.length
-            ? 'Choisis au moins un environnement.'
+            ? tr('Choisis au moins un environnement.', 'Choose at least one environment.')
             : (perEnv ? envKeys.map((e) => jsonError(values[e] ?? '')).find(Boolean) : jsonError(value)) ?? null;
 
   const intent: Intent | null =
@@ -211,28 +212,28 @@ export function AddKeyDialog({
         };
 
   return (
-    <ChangeDialog title="Ajouter une clé" intent={intent} invalid={invalid} {...common}>
+    <ChangeDialog title={tr('Ajouter une clé', 'Add a key')} intent={intent} invalid={invalid} {...common}>
       <label className="field">
-        <span className="field__label">Nom de la clé (sans préfixe de brand)</span>
-        <input className="input mono" value={key} onChange={(e) => setKey(e.target.value)} placeholder="clientServerAppConfig.featureToggles.maCle" autoFocus />
+        <span className="field__label">{tr('Nom de la clé (sans préfixe de brand)', 'Key name (without brand prefix)')}</span>
+        <input className="input mono" value={key} onChange={(e) => setKey(e.target.value)} placeholder={tr('clientServerAppConfig.featureToggles.maCle', 'clientServerAppConfig.featureToggles.myKey')} autoFocus />
       </label>
       <div className="field">
-        <span className="field__label">Portée</span>
+        <span className="field__label">{tr('Portée', 'Scope')}</span>
         <ScopeChoice scope={scope} onChange={setScope} />
       </div>
       {scope === 'brand' && (
         <div className="field">
-          <span className="field__label">Brands (une variable « prefixe:clé » par brand)</span>
+          <span className="field__label">{tr('Brands (une variable « prefixe:clé » par brand)', 'Brands (one "prefix:key" variable per brand)')}</span>
           <BrandChecks brands={common.brands} selected={brandKeys} onChange={setBrandKeys} />
         </div>
       )}
       <div className="field">
-        <span className="field__label">Environnements</span>
+        <span className="field__label">{tr('Environnements', 'Environments')}</span>
         <EnvChecks envs={envs} selected={envKeys} onChange={setEnvKeys} />
       </div>
       <label className="check">
         <input type="checkbox" checked={perEnv} onChange={() => setPerEnv((p) => !p)} />
-        Une valeur différente par environnement
+        {tr('Une valeur différente par environnement', 'A different value per environment')}
       </label>
       {perEnv ? (
         envKeys.map((e) => (
@@ -243,7 +244,7 @@ export function AddKeyDialog({
         ))
       ) : (
         <label className="field">
-          <span className="field__label">Valeur</span>
+          <span className="field__label">{tr('Valeur', 'Value')}</span>
           <ValueInput value={value} onChange={setValue} bool={false} />
         </label>
       )}
@@ -259,7 +260,12 @@ export function DeleteKeyDialog({ envs, libKey, ...common }: Common & { envs: Li
   const [brandKeys, setBrandKeys] = useState<string[]>(libKey.brandKeys);
   const [envKeys, setEnvKeys] = useState<string[]>(envs.map((e) => e.key));
 
-  const invalid = scope === 'brand' && !brandKeys.length ? 'Choisis au moins une brand.' : !envKeys.length ? 'Choisis au moins un environnement.' : null;
+  const invalid =
+    scope === 'brand' && !brandKeys.length
+      ? tr('Choisis au moins une brand.', 'Choose at least one brand.')
+      : !envKeys.length
+        ? tr('Choisis au moins un environnement.', 'Choose at least one environment.')
+        : null;
   const intent = useMemo<Intent | null>(
     () =>
       invalid
@@ -269,14 +275,17 @@ export function DeleteKeyDialog({ envs, libKey, ...common }: Common & { envs: Li
   );
 
   return (
-    <ChangeDialog title={`Supprimer ${libKey.key}`} intent={intent} invalid={invalid} {...common}>
+    <ChangeDialog title={tr(`Supprimer ${libKey.key}`, `Delete ${libKey.key}`)} intent={intent} invalid={invalid} {...common}>
       <div className="field">
-        <span className="field__label">Quelle variable</span>
+        <span className="field__label">{tr('Quelle variable', 'Which variable')}</span>
         <ScopeChoice scope={scope} onChange={setScope} />
         <span className="muted small">
           {scope === 'global'
-            ? `Commune : présente en ${libKey.globalEnvs.join(', ') || 'aucun environnement'}.`
-            : `Spécifique : présente pour ${libKey.brandKeys.length} brand(s).`}
+            ? tr(`Commune : présente en ${libKey.globalEnvs.join(', ') || 'aucun environnement'}.`, `Shared: present in ${libKey.globalEnvs.join(', ') || 'no environment'}.`)
+            : tr(
+                `Spécifique : présente pour ${libKey.brandKeys.length} ${libKey.brandKeys.length > 1 ? 'brands' : 'brand'}.`,
+                `Specific: present for ${libKey.brandKeys.length} ${libKey.brandKeys.length === 1 ? 'brand' : 'brands'}.`,
+              )}
         </span>
       </div>
       {scope === 'brand' && (
@@ -286,7 +295,7 @@ export function DeleteKeyDialog({ envs, libKey, ...common }: Common & { envs: Li
         </div>
       )}
       <div className="field">
-        <span className="field__label">Environnements</span>
+        <span className="field__label">{tr('Environnements', 'Environments')}</span>
         <EnvChecks envs={envs} selected={envKeys} onChange={setEnvKeys} />
       </div>
     </ChangeDialog>

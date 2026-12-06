@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import type { Cell, LibBrand, LibEnv, Matrix, PresentCell } from './types';
 
 /** Valeur la plus frequente d'une colonne : sert a reperer la brand qui diverge. */
@@ -57,7 +58,7 @@ export function KeyMatrix({
                     return (
                       <td key={e.key}>
                         <span className="ko small" title={cell?.state === 'error' ? cell.error : undefined}>
-                          erreur
+                          {tr('erreur', 'error')}
                         </span>
                       </td>
                     );
@@ -65,7 +66,7 @@ export function KeyMatrix({
                   if (cell.state === 'absent') {
                     return (
                       <td key={e.key}>
-                        <span className="muted" title="Clé absente des groupes lus par ce stage">
+                        <span className="muted" title={tr('Clé absente des groupes lus par ce stage', 'Key missing from the groups read by this stage')}>
                           —
                         </span>
                       </td>
@@ -81,17 +82,17 @@ export function KeyMatrix({
                         title={`${cell.groupName}\n${cell.variableName}${cell.value ? `\n\n${cell.value}` : ''}`}
                       >
                         <span className="cell__value mono">
-                          {cell.isSecret ? '••••••' : cell.value === '' ? <em className="muted">(vide)</em> : short(cell.value ?? '')}
+                          {cell.isSecret ? '••••••' : cell.value === '' ? <em className="muted">{tr('(vide)', '(empty)')}</em> : short(cell.value ?? '')}
                         </span>
                         <span className="cell__meta">
-                          <span className={`origin origin--${cell.origin}`}>{cell.origin === 'global' ? 'commun' : 'spécifique'}</span>
+                          <span className={`origin origin--${cell.origin}`}>{cell.origin === 'global' ? tr('commun', 'shared') : tr('spécifique', 'specific')}</span>
                           {cell.shadowed.length > 0 && (
                             <span className="tag tag--warn" title={cell.shadowed.map((s) => `${s.groupName} : ${s.value}`).join('\n')}>
-                              doublon
+                              {tr('doublon', 'duplicate')}
                             </span>
                           )}
                           {cell.precedence === 'unknown' && cell.shadowed.length > 0 && (
-                            <span className="tag tag--ko" title="Ordre des étapes de substitution non reconnu : priorité supposée à la valeur spécifique">
+                            <span className="tag tag--ko" title={tr('Ordre des étapes de substitution non reconnu : priorité supposée à la valeur spécifique', 'Unrecognized substitution step order: the specific value is assumed to take precedence')}>
                               ?
                             </span>
                           )}
