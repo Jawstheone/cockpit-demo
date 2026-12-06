@@ -45,7 +45,7 @@ npm run start:demo  # idem en DEMO=1 : mock forcé, variables sensibles ignorée
 | Configuration (`#config`) | `client/src/config/*` | `library.js` | Azure DevOps Variable Groups | `server/mock.js` |
 | Health (`#health`) | `client/src/health/*` | `health.js`, `monitor.js`, `arm.js` | sites web + Azure CLI (`az`) | `monitor.js` (pings, logs et redémarrage simulés) |
 | TNR (`#tnr`) | `client/src/tnr/*` | `server/tnr/*` | pipelines Playwright Azure DevOps | `server/tnr/fixtures.ts` (`fakeAzure`) |
-| Snyk (`#snyk`) | `client/src/snyk/*` | `server/snyk/*` | API REST Snyk | **aucun** : la base SQLite est vide en mock, l'onglet affiche « non configuré » |
+| Snyk (`#snyk`) | `client/src/snyk/*` | `server/snyk/*` | API REST Snyk | `server/snyk/demo-data.ts` : 90 jours d'historique fictif rejoués dans la base `:memory:` de chaque session |
 
 Autres points :
 - Le routage se fait par hash dans `client/src/App.tsx` (`TABS`, `tabFromHash`).

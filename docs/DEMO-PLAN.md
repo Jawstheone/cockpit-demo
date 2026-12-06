@@ -44,14 +44,14 @@ Routes et modules qui agissent ou écrivent aujourd'hui, même en mock :
 - [x] **État par session** (décision de l'auteur) : `server/session.js`, AsyncLocalStorage et cookie `cockpit_sid` (HttpOnly, SameSite=Lax), expiration après 1 h d'inactivité, 500 sessions au plus, bouton « Réinitialiser ma démo ». Aucune écriture disque en démo (verrou `node:fs`).
 - [x] Rate limiting vérifié : 600 requêtes et 60 actions (POST, PUT, DELETE) par minute et par IP, adapté à un usage public. `TRUST_PROXY=1` derrière le reverse proxy : à poser en phase 6 (il conditionne aussi l'attribut `Secure` du cookie).
 
-## Phase 3 : données Snyk fictives
+## Phase 3 : données Snyk fictives (faite)
 
-Aujourd'hui, l'onglet Snyk est vide en mock : il n'y a ni collecte ni base. Il faut :
-- [ ] un générateur de données démo déterministe, avec une graine fixe : des projets répartis sur 3 « pôles » (orgs), des issues de toutes gravités, SCA, Code et licences, des correctifs disponibles, quelques issues ignorées ou masquées ;
-- [ ] **un historique d'environ 90 jours** de `snapshot_counts` et `issue_events`, pour que la courbe de tendance, le « top à traiter » et les événements soient parlants ;
-- [ ] le générateur doit passer par `server/snyk/store.ts` (schéma existant), en s'inspirant de `server/snyk/fixtures.ts` ;
-- [ ] `snyk.status()` doit renvoyer un état « configuré, démo » ;
-- [ ] le prompt de remédiation par repo (`server/snyk/prompt.ts`) doit fonctionner sur ces données.
+- [x] Générateur déterministe `server/snyk/demo-data.ts` (graine fixe) : 3 pôles (Front, Api, Devops), 16 projets, ~140 issues SCA, Code, licences et IaC. Paquets réels et vulnérables, classes CWE seulement, aucun CVE inventé.
+- [x] Historique de 90 jours construit en rejouant une collecte par jour avec les vraies fonctions (`normalizeCollection`, `diffIssues`, `saveCollection`). On y trouve un sprint de remédiation, un repo retiré, un projet ajouté et des changements de gravité.
+- [x] Masquages d'exemple : 3 risques acceptés et 1 attente de correctif.
+- [x] `snyk.status()` renvoie « configuré » (OAuth, groupe). Le bouton « Rafraîchir » collecte depuis un faux client, sans réseau. Le prompt de remédiation fonctionne par repo.
+- [x] Coût par visiteur : les 91 collectes (~100 ms) sont calculées au plus une fois par heure. Chaque base de session les rejoue ensuite en ~8 ms grâce à un changeset SQLite (`createSession` / `applyChangeset` de `node:sqlite`).
+- [x] Tests : `server/snyk/demo-data.test.ts`. `server/demo.test.ts` couvre maintenant les routes Snyk et le rafraîchissement.
 
 ## Phase 4 : enrichir les autres mocks
 
