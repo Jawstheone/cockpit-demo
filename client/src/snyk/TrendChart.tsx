@@ -1,5 +1,6 @@
 import { useMemo, useState, type MouseEvent } from 'react';
-import { SEVERITY_LABEL, formatDay, formatNumber } from './format';
+import { tr } from '../i18n';
+import { severityLabel, formatDay, formatNumber } from './format';
 import type { ActivityPoint, Severity, Trend } from './types';
 
 /* Couleurs de severite de l'interface Snyk (tokens --sev-* dans styles.css). Elles ne sont pas
@@ -57,7 +58,7 @@ export function TrendChart({ trend, severities }: { trend: Trend; severities: Se
     return { n, max, x, y, stacks, bands, firstReal };
   }, [points, series, trend.firstCollectedDate]);
 
-  if (!points.length) return <p className="empty">Pas encore de données sur cette période.</p>;
+  if (!points.length) return <p className="empty">{tr('Pas encore de données sur cette période.', 'No data for this period yet.')}</p>;
 
   const { n, max, x, y, stacks, bands, firstReal } = geo;
   const last = points[n - 1]!;
@@ -76,7 +77,7 @@ export function TrendChart({ trend, severities }: { trend: Trend; severities: Se
   return (
     <div className="trend">
       <div className="trend__plot">
-        <svg viewBox={`0 0 ${W} ${H + 22}`} width="100%" role="img" aria-label={`Issues ouvertes par sévérité, ${formatDay(points[0]!.date)} au ${formatDay(last.date)}`} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${W} ${H + 22}`} width="100%" role="img" aria-label={tr(`Issues ouvertes par sévérité, ${formatDay(points[0]!.date)} au ${formatDay(last.date)}`, `Open issues by severity, ${formatDay(points[0]!.date)} to ${formatDay(last.date)}`)} onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
           <defs>
             <pattern id="trend-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="0" y1="0" x2="0" y2="6" stroke="var(--border)" strokeWidth="2" />
@@ -86,7 +87,7 @@ export function TrendChart({ trend, severities }: { trend: Trend; severities: Se
             <g>
               <rect x={X0} y={TOP - 10} width={x(reconstructedEnd) - X0} height={H - TOP + 10} fill="url(#trend-hatch)" opacity="0.5" />
               <text x={X0 + 6} y={TOP} fontSize="10" fill="var(--text-muted)">
-                reconstitué depuis les dates Snyk
+                {tr('reconstitué depuis les dates Snyk', 'reconstructed from Snyk dates')}
               </text>
             </g>
           )}
@@ -115,7 +116,7 @@ export function TrendChart({ trend, severities }: { trend: Trend; severities: Se
             if (height < 11) return null;
             return (
               <text key={s} x={X1 + 8} y={(y(seg.from) + y(seg.to)) / 2 + 3.5} fontSize="11" fill="var(--text)">
-                {SEVERITY_LABEL[s]} {formatNumber(last.open[s])}
+                {severityLabel(s)} {formatNumber(last.open[s])}
               </text>
             );
           })}
@@ -136,20 +137,20 @@ export function TrendChart({ trend, severities }: { trend: Trend; severities: Se
         {hp && (
           <div className="trend__tip" style={{ left: `${(hx / W) * 100}%`, transform: `translateX(${hx > W * 0.6 ? 'calc(-100% - 12px)' : '12px'})` }}>
             <strong>{formatDay(hp.date)}</strong>
-            {hp.reconstructed && <span className="muted"> · reconstitué</span>}
+            {hp.reconstructed && <span className="muted"> · {tr('reconstitué', 'reconstructed')}</span>}
             {[...series].reverse().map((s) => (
               <span key={s} className="trend__tip-row">
                 <span className="sev-dot" style={{ background: `var(--sev-${s})` }} />
-                {SEVERITY_LABEL[s]}
+                {severityLabel(s)}
                 <span className="num">{formatNumber(hp.open[s])}</span>
               </span>
             ))}
             <span className="trend__tip-row trend__tip-total">
-              Total ouvertes<span className="num">{formatNumber(series.reduce((sum, s) => sum + hp.open[s], 0))}</span>
+              {tr('Total ouvertes', 'Total open')}<span className="num">{formatNumber(series.reduce((sum, s) => sum + hp.open[s], 0))}</span>
             </span>
             {!hp.reconstructed && (
               <span className="muted small">
-                {formatNumber(hp.fixableOpen)} corrigeables · {formatNumber(hp.ignored)} ignorées Snyk
+                {formatNumber(hp.fixableOpen)} {tr('corrigeables', 'fixable')} · {formatNumber(hp.ignored)} {tr('ignorées Snyk', 'ignored in Snyk')}
               </span>
             )}
           </div>
@@ -159,13 +160,13 @@ export function TrendChart({ trend, severities }: { trend: Trend; severities: Se
         {[...series].reverse().map((s) => (
           <span key={s}>
             <span className="legend-box" style={{ background: `var(--sev-${s})` }} />
-            {SEVERITY_LABEL[s]}
+            {severityLabel(s)}
           </span>
         ))}
         {reconstructedEnd > 0 && (
           <span>
             <span className="legend-box legend-box--hatch" />
-            reconstitué (sévérité actuelle, ignorées comptées sur toute leur vie)
+            {tr('reconstitué (sévérité actuelle, ignorées comptées sur toute leur vie)', 'reconstructed (current severity, ignored issues counted over their whole lifetime)')}
           </span>
         )}
       </div>
@@ -199,13 +200,13 @@ export function ActivityChart({ activity, from, to }: { activity: ActivityPoint[
   const bw = Math.max(1, Math.min(10, step - 2));
   const scale = (v: number) => (Math.min(v, cap) / cap) * (AH / 2 - 8);
 
-  if (!activity.length) return <p className="empty small">Aucune issue découverte ni résolue sur la période.</p>;
+  if (!activity.length) return <p className="empty small">{tr('Aucune issue découverte ni résolue sur la période.', 'No issues discovered or resolved in this period.')}</p>;
 
   const hx = hover ? X0 + days.indexOf(hover.date) * step + step / 2 : 0;
   return (
     <div className="trend">
       <div className="trend__plot">
-        <svg viewBox={`0 0 ${W} ${AH + 22}`} width="100%" role="img" aria-label="Issues nouvelles et résolues par jour" onMouseLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${W} ${AH + 22}`} width="100%" role="img" aria-label={tr('Issues nouvelles et résolues par jour', 'New and resolved issues per day')} onMouseLeave={() => setHover(null)}>
           <line x1={X0} y1={mid} x2={X1} y2={mid} stroke="var(--border)" />
           <text x={X0 - 6} y={mid - AH / 2 + 12} fontSize="10" fill="var(--text-muted)" textAnchor="end">
             +{formatNumber(cap)}
@@ -249,17 +250,17 @@ export function ActivityChart({ activity, from, to }: { activity: ActivityPoint[
             <strong>{formatDay(hover.date)}</strong>
             <span className="trend__tip-row">
               <span className="sev-dot" style={{ background: 'var(--act-new)' }} />
-              Nouvelles<span className="num">{formatNumber(hover.new)}</span>
+              {tr('Nouvelles', 'New')}<span className="num">{formatNumber(hover.new)}</span>
             </span>
             {hover.reopened > 0 && (
               <span className="trend__tip-row">
                 <span className="sev-dot" style={{ background: 'var(--act-new)' }} />
-                Réintroduites<span className="num">{formatNumber(hover.reopened)}</span>
+                {tr('Réintroduites', 'Reintroduced')}<span className="num">{formatNumber(hover.reopened)}</span>
               </span>
             )}
             <span className="trend__tip-row">
               <span className="sev-dot" style={{ background: 'var(--act-resolved)' }} />
-              Résolues<span className="num">{formatNumber(hover.resolved)}</span>
+              {tr('Résolues', 'Resolved')}<span className="num">{formatNumber(hover.resolved)}</span>
             </span>
           </div>
         )}
@@ -267,11 +268,11 @@ export function ActivityChart({ activity, from, to }: { activity: ActivityPoint[
       <div className="chart__legend">
         <span>
           <span className="legend-box" style={{ background: 'var(--act-new)' }} />
-          nouvelles ou réintroduites (au-dessus)
+          {tr('nouvelles ou réintroduites (au-dessus)', 'new or reintroduced (above)')}
         </span>
         <span>
           <span className="legend-box" style={{ background: 'var(--act-resolved)' }} />
-          résolues (en dessous)
+          {tr('résolues (en dessous)', 'resolved (below)')}
         </span>
       </div>
     </div>

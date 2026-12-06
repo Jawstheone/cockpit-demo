@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lang, tr } from '../i18n';
 import { safeHref } from '../safeUrl';
 import { snykApi } from '../api';
 import { MaskDialog } from './MaskDialog';
 import { PromptDialog } from './PromptDialog';
 import { ActivityChart, TrendChart } from './TrendChart';
 import {
-  CATEGORY_LABEL,
-  KIND_LABEL,
-  PROJECT_KIND_LABEL,
+  categoryLabel,
+  kindLabel,
+  projectKindLabel,
   SEVERITIES,
-  SEVERITY_LABEL,
+  severityLabel,
+  severityPlural,
   SEVERITY_SHORT,
   formatDate,
   formatDay,
@@ -86,9 +88,9 @@ function ScopePicker({ scope, selection, onSelect }: { scope: OrgScope[]; select
   const orgs = selection.org ? scope.filter((o) => o.slug === selection.org) : scope;
   return (
     <div className="snyk-scope">
-      <div className="segmented segmented--sm" role="group" aria-label="Pôle">
+      <div className="segmented segmented--sm" role="group" aria-label={tr('Pôle', 'Team')}>
         <button type="button" className={`segmented__item ${!selection.org ? 'is-on' : ''}`} onClick={() => onSelect({ org: null, repo: null })}>
-          Tous les pôles
+          {tr('Tous les pôles', 'All teams')}
         </button>
         {scope.map((o) => (
           <button
@@ -96,7 +98,7 @@ function ScopePicker({ scope, selection, onSelect }: { scope: OrgScope[]; select
             type="button"
             className={`segmented__item ${selection.org === o.slug ? 'is-on' : ''}`}
             onClick={() => onSelect({ org: o.slug, repo: null })}
-            title={`${o.projects} projets Snyk · ${o.openTotal} issues ouvertes`}
+            title={tr(`${o.projects} projets Snyk · ${o.openTotal} issues ouvertes`, `${o.projects} Snyk projects · ${o.openTotal} open issues`)}
           >
             {o.name} <span className="muted">{formatNumber(o.openTotal)}</span>
           </button>
@@ -112,10 +114,10 @@ function ScopePicker({ scope, selection, onSelect }: { scope: OrgScope[]; select
           onSelect({ org: owner?.slug ?? selection.org, repo });
         }}
       >
-        <option value="">Tous les repos{selection.org ? ` du pôle` : ''}</option>
+        <option value="">{selection.org ? tr('Tous les repos du pôle', 'All repos of the team') : tr('Tous les repos', 'All repos')}</option>
         {orgs.flatMap((o) =>
           o.azureProjects.map((a) => (
-            <optgroup key={`${o.slug}/${a.name}`} label={selection.org ? a.name || 'Sans projet Azure' : `${o.name} · ${a.name || 'sans projet Azure'}`}>
+            <optgroup key={`${o.slug}/${a.name}`} label={selection.org ? a.name || tr('Sans projet Azure', 'No Azure project') : `${o.name} · ${a.name || tr('sans projet Azure', 'no Azure project')}`}>
               {a.repos.map((r) => (
                 <option key={r.repo} value={r.repo}>
                   {r.name} ({formatNumber(r.openTotal)})
@@ -129,31 +131,33 @@ function ScopePicker({ scope, selection, onSelect }: { scope: OrgScope[]; select
   );
 }
 
-const RANGES: { value: Range; label: string }[] = [
-  { value: 30, label: '30 j' },
-  { value: 90, label: '90 j' },
-  { value: 365, label: '1 an' },
-  { value: 730, label: 'Tout' },
+const ranges = (): { value: Range; label: string }[] => [
+  { value: 30, label: tr('30 j', '30 d') },
+  { value: 90, label: tr('90 j', '90 d') },
+  { value: 365, label: tr('1 an', '1 yr') },
+  { value: 730, label: tr('Tout', 'All') },
 ];
 
-const STATE_PLURAL: Record<DisplayState, string> = { open: 'Ouvertes', masked: 'Masquées', ignored: 'Ignorées Snyk', resolved: 'Résolues' };
+const statePlural = (state: DisplayState): string =>
+  ({ open: tr('Ouvertes', 'Open'), masked: tr('Masquées', 'Hidden'), ignored: tr('Ignorées Snyk', 'Ignored in Snyk'), resolved: tr('Résolues', 'Resolved') })[state];
 
-const EVENT_LABEL: Record<EventView['type'], string> = {
-  new: 'Nouvelle',
-  reopened: 'Réintroduite',
-  resolved: 'Résolue',
-  ignored: 'Ignorée dans Snyk',
-  unignored: 'Plus ignorée',
-  severity_changed: 'Sévérité changée',
-  gone: 'Disparue',
-};
+const eventLabel = (type: EventView['type']): string =>
+  ({
+    new: tr('Nouvelle', 'New'),
+    reopened: tr('Réintroduite', 'Reintroduced'),
+    resolved: tr('Résolue', 'Resolved'),
+    ignored: tr('Ignorée dans Snyk', 'Ignored in Snyk'),
+    unignored: tr('Plus ignorée', 'No longer ignored'),
+    severity_changed: tr('Sévérité changée', 'Severity changed'),
+    gone: tr('Disparue', 'Gone'),
+  })[type];
 
 /* ------------------------------ Petits blocs ----------------------------- */
 
 function Count({ severity, value }: { severity: Severity; value: number }) {
   if (!value) return <span className="sev-count sev-count--zero">0</span>;
   return (
-    <span className={`sev-count sev-count--${severity}`} title={`${value} ${SEVERITY_LABEL[severity].toLowerCase()}(s)`}>
+    <span className={`sev-count sev-count--${severity}`} title={tr(`${value} ${severityLabel(severity).toLowerCase()}(s)`, `${value} ${severityLabel(severity).toLowerCase()}`)}>
       {formatNumber(value)}
     </span>
   );
@@ -161,9 +165,9 @@ function Count({ severity, value }: { severity: Severity; value: number }) {
 
 function SevBadge({ severity }: { severity: Severity }) {
   return (
-    <span className={`sev sev--${severity}`} title={SEVERITY_LABEL[severity]}>
+    <span className={`sev sev--${severity}`} title={severityLabel(severity)}>
       {SEVERITY_SHORT[severity]}
-      <span className="sev__label">{SEVERITY_LABEL[severity]}</span>
+      <span className="sev__label">{severityLabel(severity)}</span>
     </span>
   );
 }
@@ -202,42 +206,63 @@ function tokenDaysLeft(expiresAt: string): number {
 function TokenCountdown({ token }: { token: SnykStatus['token'] }) {
   if (token.mode === 'oauth') {
     return token.rejected ? (
-      <span className="tag tag--ko token-tag" title="Snyk refuse SNYK_CLIENT_ID / SNYK_CLIENT_SECRET : secret révoqué ou remplacé. Nouveau secret dans .env puis redémarrage (README, « Accès Snyk : rotation du secret »).">
-        Accès Snyk refusé
+      <span
+        className="tag tag--ko token-tag"
+        title={tr(
+          'Snyk refuse SNYK_CLIENT_ID / SNYK_CLIENT_SECRET : secret révoqué ou remplacé. Nouveau secret dans .env puis redémarrage (README, « Accès Snyk : rotation du secret »).',
+          'Snyk rejects SNYK_CLIENT_ID / SNYK_CLIENT_SECRET: secret revoked or replaced. Put a new secret in .env, then restart (README, “Snyk access: secret rotation”).',
+        )}
+      >
+        {tr('Accès Snyk refusé', 'Snyk access denied')}
       </span>
     ) : (
-      <span className="tag tag--ok token-tag" title="Service account OAuth en lecture seule (Group Viewer) : jeton renouvelé automatiquement, secret sans date d’expiration.">
-        Accès Snyk : OAuth, sans expiration
+      <span
+        className="tag tag--ok token-tag"
+        title={tr(
+          'Service account OAuth en lecture seule (Group Viewer) : jeton renouvelé automatiquement, secret sans date d’expiration.',
+          'Read-only OAuth service account (Group Viewer): token renewed automatically, secret with no expiry date.',
+        )}
+      >
+        {tr('Accès Snyk : OAuth, sans expiration', 'Snyk access: OAuth, no expiry')}
       </span>
     );
   }
-  const renew = 'Renouvellement : nouveau service account Snyk, puis SNYK_TOKEN et SNYK_TOKEN_EXPIRES_AT dans .env et redémarrage du serveur (README, « Accès Snyk : rotation du secret »). Mieux : passer au service account OAuth du groupe.';
+  const renew = tr(
+    'Renouvellement : nouveau service account Snyk, puis SNYK_TOKEN et SNYK_TOKEN_EXPIRES_AT dans .env et redémarrage du serveur (README, « Accès Snyk : rotation du secret »). Mieux : passer au service account OAuth du groupe.',
+    'Renewal: new Snyk service account, then SNYK_TOKEN and SNYK_TOKEN_EXPIRES_AT in .env and a server restart (README, “Snyk access: secret rotation”). Better: switch to the group’s OAuth service account.',
+  );
   if (token.rejected) {
     return (
-      <span className="tag tag--ko token-tag" title={`Snyk refuse le token (401). ${renew}`}>
-        Token Snyk refusé
+      <span className="tag tag--ko token-tag" title={tr(`Snyk refuse le token (401). ${renew}`, `Snyk rejects the token (401). ${renew}`)}>
+        {tr('Token Snyk refusé', 'Snyk token rejected')}
       </span>
     );
   }
   if (token.problem) {
     return (
       <span className="tag tag--warn token-tag" title={token.problem}>
-        Expiration du token illisible
+        {tr('Expiration du token illisible', 'Unreadable token expiry')}
       </span>
     );
   }
   if (!token.expiresAt) {
     return (
-      <span className="tag token-tag" title="Ajoute SNYK_TOKEN_EXPIRES_AT=AAAA-MM-JJ dans .env (date d’expiration affichée par Snyk pour le service account), puis redémarre le serveur.">
-        Expiration du token : ?
+      <span
+        className="tag token-tag"
+        title={tr(
+          'Ajoute SNYK_TOKEN_EXPIRES_AT=AAAA-MM-JJ dans .env (date d’expiration affichée par Snyk pour le service account), puis redémarre le serveur.',
+          'Add SNYK_TOKEN_EXPIRES_AT=YYYY-MM-DD to .env (expiry date shown by Snyk for the service account), then restart the server.',
+        )}
+      >
+        {tr('Expiration du token : ?', 'Token expiry: ?')}
       </span>
     );
   }
   const days = tokenDaysLeft(token.expiresAt);
   const urgent = days <= TOKEN_ALERT_DAYS;
-  const label = days < 0 ? 'Token Snyk expiré' : days === 0 ? 'Token Snyk : expire aujourd’hui' : `Token Snyk : ${days} j`;
+  const label = days < 0 ? tr('Token Snyk expiré', 'Snyk token expired') : days === 0 ? tr('Token Snyk : expire aujourd’hui', 'Snyk token: expires today') : tr(`Token Snyk : ${days} j`, `Snyk token: ${days} d`);
   return (
-    <span className={`tag token-tag ${urgent ? 'tag--ko token-tag--urgent' : ''}`} title={`Expire le ${formatDay(token.expiresAt)}. ${renew}`}>
+    <span className={`tag token-tag ${urgent ? 'tag--ko token-tag--urgent' : ''}`} title={tr(`Expire le ${formatDay(token.expiresAt)}. ${renew}`, `Expires on ${formatDay(token.expiresAt)}. ${renew}`)}>
       {label}
     </span>
   );
@@ -426,9 +451,17 @@ export function SnykPage() {
       const r = await snykApi.refresh();
       setNotice(
         (r.baseline
-          ? `Première collecte : ${r.projects} projets, ${formatNumber(r.issues)} issues.`
-          : `Collecte faite : ${r.events.new} nouvelle(s), ${r.events.reopened} réintroduite(s), ${r.events.resolved} résolue(s)${r.alerts.length ? `, dont ${r.alerts.length} critique(s)/haute(s) runtime` : ''}.`) +
-          (r.newRepos.length ? ` ${r.newRepos.length} repo(s) entré(s) dans le périmètre : leurs issues servent de référence (sans alerte).` : ''),
+          ? tr(`Première collecte : ${r.projects} projets, ${formatNumber(r.issues)} issues.`, `First collection: ${r.projects} projects, ${formatNumber(r.issues)} issues.`)
+          : tr(
+              `Collecte faite : ${r.events.new} nouvelle(s), ${r.events.reopened} réintroduite(s), ${r.events.resolved} résolue(s)${r.alerts.length ? `, dont ${r.alerts.length} critique(s)/haute(s) runtime` : ''}.`,
+              `Collection done: ${r.events.new} new, ${r.events.reopened} reintroduced, ${r.events.resolved} resolved${r.alerts.length ? `, including ${r.alerts.length} critical/high runtime` : ''}.`,
+            )) +
+          (r.newRepos.length
+            ? tr(
+                ` ${r.newRepos.length} repo(s) entré(s) dans le périmètre : leurs issues servent de référence (sans alerte).`,
+                ` ${r.newRepos.length} repo(s) entered the scope: their issues serve as a baseline (no alert).`,
+              )
+            : ''),
       );
       setError(null);
     } catch (err) {
@@ -444,7 +477,7 @@ export function SnykPage() {
     setNotice(null);
     try {
       await snykApi.testTeams();
-      setNotice('Message de test envoyé dans Teams : vérifie le canal.');
+      setNotice(tr('Message de test envoyé dans Teams : vérifie le canal.', 'Test message sent to Teams: check the channel.'));
       setError(null);
     } catch (err) {
       setError((err as Error).message);
@@ -463,18 +496,27 @@ export function SnykPage() {
   /* ------------------------------- Etats vides ----------------------------- */
 
   if (!status) {
-    return <main className="main">{error ? <div className="banner banner--error">{error}</div> : <p className="empty">Lecture de l’état Snyk…</p>}</main>;
+    return <main className="main">{error ? <div className="banner banner--error">{error}</div> : <p className="empty">{tr('Lecture de l’état Snyk…', 'Reading Snyk status…')}</p>}</main>;
   }
 
   if (!status.configured) {
     return (
       <main className="main">
         <div className="banner banner--warn">
-          <strong>Snyk n’est pas configuré : {status.problem}.</strong>
-          <span>
-            Ajoute <code>SNYK_CLIENT_ID</code>, <code>SNYK_CLIENT_SECRET</code> et <code>SNYK_GROUP_ID</code> (service account du groupe, Group Viewer) dans <code>.env</code> puis
-            redémarre le serveur (voir README, section « Snyk reporting »).
-          </span>
+          <strong>
+            {tr('Snyk n’est pas configuré :', 'Snyk is not configured:')} {status.problem}.
+          </strong>
+          {lang() === 'en' ? (
+            <span>
+              Add <code>SNYK_CLIENT_ID</code>, <code>SNYK_CLIENT_SECRET</code> and <code>SNYK_GROUP_ID</code> (group service account, Group Viewer) to <code>.env</code>, then restart
+              the server (see README, “Snyk reporting” section).
+            </span>
+          ) : (
+            <span>
+              Ajoute <code>SNYK_CLIENT_ID</code>, <code>SNYK_CLIENT_SECRET</code> et <code>SNYK_GROUP_ID</code> (service account du groupe, Group Viewer) dans <code>.env</code> puis
+              redémarre le serveur (voir README, section « Snyk reporting »).
+            </span>
+          )}
         </div>
       </main>
     );
@@ -491,18 +533,26 @@ export function SnykPage() {
         <h2>
           Snyk{' '}
           <span className="muted small">
-            · {selection.org ? `pôle ${scope?.find((o) => o.slug === selection.org)?.name ?? selection.org}` : status.token.scope === 'group' ? 'groupe Snyk, tous les pôles' : 'org front'}
-            {selection.repo ? ` · ${shortRepo(selection.repo)}` : ''} · région EU
+            ·{' '}
+            {selection.org
+              ? `${tr('pôle', 'team')} ${scope?.find((o) => o.slug === selection.org)?.name ?? selection.org}`
+              : status.token.scope === 'group'
+                ? tr('groupe Snyk, tous les pôles', 'Snyk group, all teams')
+                : tr('org front', 'front org')}
+            {selection.repo ? ` · ${shortRepo(selection.repo)}` : ''} · {tr('région EU', 'EU region')}
           </span>
         </h2>
         <span className="muted small">
           {status.collecting
-            ? 'Collecte en cours…'
+            ? tr('Collecte en cours…', 'Collecting…')
             : status.lastSuccess
-              ? `Dernière collecte ${relative(status.lastSuccess.finishedAt)} (${formatNumber(status.lastSuccess.issues ?? 0)} issues, ${status.lastSuccess.projects} projets)`
-              : 'Aucune collecte réussie'}
-          {status.nextRunAt && !status.collecting ? ` · prochaine ${relative(status.nextRunAt)}` : ''}
-          {` · toutes les ${status.intervalMinutes / 60} h`}
+              ? tr(
+                  `Dernière collecte ${relative(status.lastSuccess.finishedAt)} (${formatNumber(status.lastSuccess.issues ?? 0)} issues, ${status.lastSuccess.projects} projets)`,
+                  `Last collection ${relative(status.lastSuccess.finishedAt)} (${formatNumber(status.lastSuccess.issues ?? 0)} issues, ${status.lastSuccess.projects} projects)`,
+                )
+              : tr('Aucune collecte réussie', 'No successful collection')}
+          {status.nextRunAt && !status.collecting ? tr(` · prochaine ${relative(status.nextRunAt)}`, ` · next ${relative(status.nextRunAt)}`) : ''}
+          {tr(` · toutes les ${status.intervalMinutes / 60} h`, ` · every ${status.intervalMinutes / 60} h`)}
         </span>
       </div>
       <div className="row-actions row-actions--tight">
@@ -512,20 +562,24 @@ export function SnykPage() {
           title={
             status.teamsEnabled
               ? status.lastAlert
-                ? `Dernière alerte : ${status.lastAlert.status}${status.lastAlert.error ? ` (${status.lastAlert.error})` : ''}`
-                : 'Aucune alerte envoyée pour l’instant'
-              : 'TEAMS_WEBHOOK_URL absent de .env'
+                ? `${tr('Dernière alerte :', 'Last alert:')} ${status.lastAlert.status}${status.lastAlert.error ? ` (${status.lastAlert.error})` : ''}`
+                : tr('Aucune alerte envoyée pour l’instant', 'No alert sent yet')
+              : tr('TEAMS_WEBHOOK_URL absent de .env', 'TEAMS_WEBHOOK_URL missing from .env')
           }
         >
-          Alertes Teams {status.teamsEnabled ? (status.lastAlert?.status === 'failed' ? 'en échec' : 'actives') : 'inactives'}
+          {status.teamsEnabled
+            ? status.lastAlert?.status === 'failed'
+              ? tr('Alertes Teams en échec', 'Teams alerts failing')
+              : tr('Alertes Teams actives', 'Teams alerts on')
+            : tr('Alertes Teams inactives', 'Teams alerts off')}
         </span>
         {status.teamsEnabled && (
           <button type="button" className="btn btn--ghost btn--sm" onClick={testTeams} disabled={testing}>
-            {testing ? 'Envoi…' : 'Tester l’alerte'}
+            {testing ? tr('Envoi…', 'Sending…') : tr('Tester l’alerte', 'Test alert')}
           </button>
         )}
         <button type="button" className="btn btn--sm" onClick={refresh} disabled={refreshing || status.collecting}>
-          {refreshing ? 'Collecte…' : '↻ Rafraîchir'}
+          {refreshing ? tr('Collecte…', 'Collecting…') : tr('↻ Rafraîchir', '↻ Refresh')}
         </button>
       </div>
     </section>
@@ -537,15 +591,25 @@ export function SnykPage() {
       <div className="banner banner--error">
         <strong>
           {tokenDays < 0
-            ? `Le token Snyk a expiré le ${formatDay(status.token.expiresAt!)} : les collectes échouent.`
+            ? tr(`Le token Snyk a expiré le ${formatDay(status.token.expiresAt!)} : les collectes échouent.`, `The Snyk token expired on ${formatDay(status.token.expiresAt!)}: collections fail.`)
             : tokenDays === 0
-              ? 'Le token Snyk expire aujourd’hui.'
-              : `Le token Snyk expire dans ${tokenDays} jour${tokenDays > 1 ? 's' : ''} (${formatDay(status.token.expiresAt!)}).`}
+              ? tr('Le token Snyk expire aujourd’hui.', 'The Snyk token expires today.')
+              : tr(
+                  `Le token Snyk expire dans ${tokenDays} jour${tokenDays > 1 ? 's' : ''} (${formatDay(status.token.expiresAt!)}).`,
+                  `The Snyk token expires in ${tokenDays} day${tokenDays > 1 ? 's' : ''} (${formatDay(status.token.expiresAt!)}).`,
+                )}
         </strong>
-        <span>
-          À renouveler : crée un nouveau service account <code>reporting-readonly</code> (Org Collaborator, Access token), remplace <code>SNYK_TOKEN</code> et{' '}
-          <code>SNYK_TOKEN_EXPIRES_AT</code> dans <code>.env</code>, redémarre le serveur, puis supprime l’ancien service account. Détail dans le README.
-        </span>
+        {lang() === 'en' ? (
+          <span>
+            To renew: create a new <code>reporting-readonly</code> service account (Org Collaborator, Access token), replace <code>SNYK_TOKEN</code> and{' '}
+            <code>SNYK_TOKEN_EXPIRES_AT</code> in <code>.env</code>, restart the server, then delete the old service account. Details in the README.
+          </span>
+        ) : (
+          <span>
+            À renouveler : crée un nouveau service account <code>reporting-readonly</code> (Org Collaborator, Access token), remplace <code>SNYK_TOKEN</code> et{' '}
+            <code>SNYK_TOKEN_EXPIRES_AT</code> dans <code>.env</code>, redémarre le serveur, puis supprime l’ancien service account. Détail dans le README.
+          </span>
+        )}
       </div>
     ) : null;
 
@@ -555,8 +619,8 @@ export function SnykPage() {
         {header}
         {tokenBanner}
         {error && <div className="banner banner--error">{error}</div>}
-        {lastFailed && <div className="banner banner--error">Dernière collecte en échec : {last.error}</div>}
-        <p className="empty">Pas encore de données : lance une collecte avec « Rafraîchir ».</p>
+        {lastFailed && <div className="banner banner--error">{tr('Dernière collecte en échec :', 'Last collection failed:')} {last.error}</div>}
+        <p className="empty">{tr('Pas encore de données : lance une collecte avec « Rafraîchir ».', 'No data yet: run a collection with “Refresh”.')}</p>
       </main>
     );
   }
@@ -591,7 +655,8 @@ export function SnykPage() {
       {error && <div className="banner banner--error">{error}</div>}
       {lastFailed && (
         <div className="banner banner--error">
-          Dernière collecte en échec ({relative(last.finishedAt)}) : {last.error}. Les chiffres affichés datent de la collecte précédente.
+          {tr('Dernière collecte en échec', 'Last collection failed')} ({relative(last.finishedAt)}){tr(' :', ':')} {last.error}.{' '}
+          {tr('Les chiffres affichés datent de la collecte précédente.', 'The figures shown are from the previous collection.')}
         </div>
       )}
       {notice && <div className="banner banner--info">{notice}</div>}
@@ -599,12 +664,12 @@ export function SnykPage() {
       {/* Filtres globaux : une seule ligne au-dessus des chiffres et graphiques */}
       <div className="snyk-filters">
         {scope && <ScopePicker scope={scope} selection={selection} onSelect={select} />}
-        <div className="segmented segmented--sm" role="group" aria-label="Projets">
+        <div className="segmented segmented--sm" role="group" aria-label={tr('Projets', 'Projects')}>
           {(
             [
               ['runtime', 'Runtime'],
-              ['runtime+tooling', 'Runtime + outillage'],
-              ['all', 'Tout (avec exclus)'],
+              ['runtime+tooling', tr('Runtime + outillage', 'Runtime + tooling')],
+              ['all', tr('Tout (avec exclus)', 'All (incl. excluded)')],
             ] as const
           ).map(([value, label]) => (
             <button key={value} type="button" className={`segmented__item ${prefs.scope === value ? 'is-on' : ''}`} onClick={() => setPrefs({ ...prefs, scope: value })}>
@@ -612,10 +677,10 @@ export function SnykPage() {
             </button>
           ))}
         </div>
-        <div className="segmented segmented--sm" role="group" aria-label="Type d’issue">
+        <div className="segmented segmented--sm" role="group" aria-label={tr('Type d’issue', 'Issue type')}>
           {(['all', 'sca', 'code', 'license', 'iac'] as const).map((value) => (
             <button key={value} type="button" className={`segmented__item ${prefs.kind === value ? 'is-on' : ''}`} onClick={() => setPrefs({ ...prefs, kind: value })}>
-              {value === 'all' ? 'Tous types' : value === 'sca' ? 'Dépendances' : KIND_LABEL[value]}
+              {value === 'all' ? tr('Tous types', 'All types') : value === 'sca' ? tr('Dépendances', 'Dependencies') : kindLabel(value)}
             </button>
           ))}
         </div>
@@ -628,23 +693,23 @@ export function SnykPage() {
             <button key={s} type="button" className={`kpi kpi--${s}`} onClick={() => focusIssues({ severities: [s], state: 'open', project: null })}>
               <span className="kpi__label">
                 <span className="sev-dot" style={{ background: `var(--sev-${s})` }} />
-                {SEVERITY_LABEL[s]}s
+                {severityPlural(s)}
               </span>
               <span className="kpi__value">{formatNumber(totals.open[s])}</span>
-              <span className="kpi__sub">ouvertes</span>
+              <span className="kpi__sub">{tr('ouvertes', 'open')}</span>
             </button>
           ))}
           <button type="button" className="kpi" onClick={() => { setFixableOnly(true); focusIssues({ severities: [], state: 'open', project: null }); }}>
-            <span className="kpi__label">Corrigeables</span>
+            <span className="kpi__label">{tr('Corrigeables', 'Fixable')}</span>
             <span className="kpi__value">{formatNumber(totals.fixableOpen)}</span>
-            <span className="kpi__sub">sur {formatNumber(totals.openTotal)} ouvertes</span>
+            <span className="kpi__sub">{tr(`sur ${formatNumber(totals.openTotal)} ouvertes`, `of ${formatNumber(totals.openTotal)} open`)}</span>
           </button>
           <button type="button" className="kpi" onClick={() => focusIssues({ severities: [], state: 'masked', project: null })}>
-            <span className="kpi__label">Masquées · ignorées</span>
+            <span className="kpi__label">{tr('Masquées · ignorées', 'Hidden · ignored')}</span>
             <span className="kpi__value">
               {formatNumber(totals.masked)} · {formatNumber(totals.ignored)}
             </span>
-            <span className="kpi__sub">ici · dans Snyk</span>
+            <span className="kpi__sub">{tr('ici · dans Snyk', 'here · in Snyk')}</span>
           </button>
         </div>
       )}
@@ -652,18 +717,18 @@ export function SnykPage() {
       {/* Tendance */}
       <section className="card">
         <header className="card__head">
-          <h2>Évolution des issues ouvertes</h2>
+          <h2>{tr('Évolution des issues ouvertes', 'Open issues trend')}</h2>
           <div className="row-actions row-actions--tight">
-            <div className="segmented segmented--sm" role="group" aria-label="Sévérités affichées">
+            <div className="segmented segmented--sm" role="group" aria-label={tr('Sévérités affichées', 'Severities shown')}>
               <button type="button" className={`segmented__item ${!prefs.allSeverities ? 'is-on' : ''}`} onClick={() => setPrefs({ ...prefs, allSeverities: false })}>
-                Critiques + hautes
+                {tr('Critiques + hautes', 'Critical + high')}
               </button>
               <button type="button" className={`segmented__item ${prefs.allSeverities ? 'is-on' : ''}`} onClick={() => setPrefs({ ...prefs, allSeverities: true })}>
-                Toutes
+                {tr('Toutes', 'All')}
               </button>
             </div>
-            <div className="segmented segmented--sm" role="group" aria-label="Période">
-              {RANGES.map((r) => (
+            <div className="segmented segmented--sm" role="group" aria-label={tr('Période', 'Period')}>
+              {ranges().map((r) => (
                 <button key={r.value} type="button" className={`segmented__item ${prefs.range === r.value ? 'is-on' : ''}`} onClick={() => setPrefs({ ...prefs, range: r.value })}>
                   {r.label}
                 </button>
@@ -672,30 +737,30 @@ export function SnykPage() {
           </div>
         </header>
         {!trend ? (
-          <p className="empty">Calcul de l’historique…</p>
+          <p className="empty">{tr('Calcul de l’historique…', 'Computing history…')}</p>
         ) : (
           <>
             <TrendChart trend={trend} severities={prefs.allSeverities ? SEVERITIES : ['critical', 'high']} />
-            <h3 className="small trend__subtitle">Découvertes et résolutions par jour</h3>
+            <h3 className="small trend__subtitle">{tr('Découvertes et résolutions par jour', 'Discovered and resolved per day')}</h3>
             <ActivityChart activity={trend.activity} from={trend.points[0]?.date ?? trend.from.slice(0, 10)} to={today} />
             <details className="small">
-              <summary className="muted">Voir les données en tableau</summary>
+              <summary className="muted">{tr('Voir les données en tableau', 'Show data as a table')}</summary>
               <div className="table-wrap">
                 <table className="table table--dense">
                   <thead>
                     <tr>
-                      <th>Jour</th>
+                      <th>{tr('Jour', 'Day')}</th>
                       {SEVERITIES.map((s) => (
                         <th key={s} className="num">
-                          {SEVERITY_LABEL[s]}
+                          {severityLabel(s)}
                         </th>
                       ))}
-                      <th className="num">Ouvertes</th>
-                      <th className="num">Ignorées</th>
-                      <th className="num">Résolues</th>
-                      <th className="num">Nouvelles du jour</th>
-                      <th className="num">Résolues du jour</th>
-                      <th>Source</th>
+                      <th className="num">{tr('Ouvertes', 'Open')}</th>
+                      <th className="num">{tr('Ignorées', 'Ignored')}</th>
+                      <th className="num">{tr('Résolues', 'Resolved')}</th>
+                      <th className="num">{tr('Nouvelles du jour', 'New that day')}</th>
+                      <th className="num">{tr('Résolues du jour', 'Resolved that day')}</th>
+                      <th>{tr('Source', 'Source')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -712,7 +777,7 @@ export function SnykPage() {
                         <td className="num">{formatNumber(p.resolved)}</td>
                         <td className="num">{formatNumber((activityByDay.get(p.date)?.new ?? 0) + (activityByDay.get(p.date)?.reopened ?? 0))}</td>
                         <td className="num">{formatNumber(activityByDay.get(p.date)?.resolved ?? 0)}</td>
-                        <td className="muted">{p.reconstructed ? 'reconstitué' : 'collecte'}</td>
+                        <td className="muted">{p.reconstructed ? tr('reconstitué', 'reconstructed') : tr('collecte', 'collection')}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -726,10 +791,10 @@ export function SnykPage() {
       {/* Repos, puis sous-projets du repo choisi */}
       <section className="card">
         <header className="card__head">
-          <h2>{selection.repo ? `Sous-projets de ${shortRepo(selection.repo)}` : 'Par repo'}</h2>
+          <h2>{selection.repo ? tr(`Sous-projets de ${shortRepo(selection.repo)}`, `Sub-projects of ${shortRepo(selection.repo)}`) : tr('Par repo', 'By repo')}</h2>
           <span className="muted small">
-            Issues ouvertes (hors masquées et ignorées).{' '}
-            {selection.repo ? 'Clic sur une ligne : ses issues.' : 'Clic sur un repo : ses sous-projets Snyk.'}
+            {tr('Issues ouvertes (hors masquées et ignorées).', 'Open issues (excluding hidden and ignored).')}{' '}
+            {selection.repo ? tr('Clic sur une ligne : ses issues.', 'Click a row: its issues.') : tr('Clic sur un repo : ses sous-projets Snyk.', 'Click a repo: its Snyk sub-projects.')}
           </span>
           {selection.repo && (
             <span className="row-actions row-actions--tight">
@@ -737,35 +802,39 @@ export function SnykPage() {
                 type="button"
                 className="btn btn--sm"
                 onClick={() => setPromptRepo(selection.repo)}
-                title="Prompt autonome pour analyser et corriger les issues de ce repo avec Claude Code"
+                title={tr('Prompt autonome pour analyser et corriger les issues de ce repo avec Claude Code', 'Self-contained prompt to analyze and fix this repo’s issues with Claude Code')}
               >
-                Prompt Claude
+                {tr('Prompt Claude', 'Claude prompt')}
               </button>
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => select({ org: selection.org, repo: null })}>
-                ← Tous les repos
+                {tr('← Tous les repos', '← All repos')}
               </button>
             </span>
           )}
         </header>
         {!summary ? (
-          <p className="empty">Lecture…</p>
+          <p className="empty">{tr('Lecture…', 'Loading…')}</p>
         ) : !summary.projects.length ? (
-          <p className="empty">Aucun projet Snyk pour ces filtres.</p>
+          <p className="empty">{tr('Aucun projet Snyk pour ces filtres.', 'No Snyk project for these filters.')}</p>
         ) : (
           <div className="table-wrap">
             <table className="table table--dense snyk-projects">
               <thead>
                 <tr>
-                  <th>{selection.repo ? 'Sous-projet' : 'Repo'}</th>
-                  <th>{selection.repo ? 'Analyse' : 'Sous-projets'}</th>
+                  <th>{selection.repo ? tr('Sous-projet', 'Sub-project') : 'Repo'}</th>
+                  <th>{selection.repo ? tr('Analyse', 'Scan') : tr('Sous-projets', 'Sub-projects')}</th>
                   {SEVERITIES.map((s) => (
-                    <th key={s} className="num" title={SEVERITY_LABEL[s]}>
+                    <th key={s} className="num" title={severityLabel(s)}>
                       {SEVERITY_SHORT[s]}
                     </th>
                   ))}
                   <th className="num">Total</th>
-                  <th className="num" title="Corrigeables par montée de version ou patch">Corrig.</th>
-                  <th className="num" title="Masquées ici · ignorées dans Snyk">Masq. · ign.</th>
+                  <th className="num" title={tr('Corrigeables par montée de version ou patch', 'Fixable by upgrade or patch')}>
+                    {tr('Corrig.', 'Fixable')}
+                  </th>
+                  <th className="num" title={tr('Masquées ici · ignorées dans Snyk', 'Hidden here · ignored in Snyk')}>
+                    {tr('Masq. · ign.', 'Hid. · ign.')}
+                  </th>
                   <th />
                 </tr>
               </thead>
@@ -774,10 +843,10 @@ export function SnykPage() {
                   ? summary.projects.map((p) => (
                       <tr key={p.id} className={`is-clickable ${projectFilter?.id === p.id ? 'is-selected' : ''}`} onClick={() => focusIssues({ project: p, severities: [], state: 'open' })}>
                         <td>
-                          <span className="snyk-projects__name">{p.targetFile || 'Code source'}</span>{' '}
-                          {p.category !== 'runtime' && <span className={`tag ${p.category === 'excluded' ? '' : 'tag--warn'}`}>{CATEGORY_LABEL[p.category]}</span>}
+                          <span className="snyk-projects__name">{p.targetFile || tr('Code source', 'Source code')}</span>{' '}
+                          {p.category !== 'runtime' && <span className={`tag ${p.category === 'excluded' ? '' : 'tag--warn'}`}>{categoryLabel(p.category)}</span>}
                         </td>
-                        <td className="muted small">{PROJECT_KIND_LABEL[p.kind]}</td>
+                        <td className="muted small">{projectKindLabel(p.kind)}</td>
                         {SEVERITIES.map((s) => (
                           <td key={s} className="num">
                             <Count severity={s} value={p.open[s]} />
@@ -789,7 +858,7 @@ export function SnykPage() {
                           {p.masked} · {p.ignored}
                         </td>
                         <td className="num">
-                          <a className="linkish linkish--inline" href={safeHref(p.url)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Ouvrir dans Snyk">
+                          <a className="linkish linkish--inline" href={safeHref(p.url)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={tr('Ouvrir dans Snyk', 'Open in Snyk')}>
                             Snyk ↗
                           </a>
                         </td>
@@ -823,7 +892,7 @@ export function SnykPage() {
                               e.stopPropagation();
                               setPromptRepo(r.repo);
                             }}
-                            title="Prompt de remédiation de ce repo pour Claude Code"
+                            title={tr('Prompt de remédiation de ce repo pour Claude Code', 'Claude Code remediation prompt for this repo')}
                           >
                             Prompt
                           </button>
@@ -856,13 +925,13 @@ export function SnykPage() {
         {/* Top */}
         <section className="card">
           <header className="card__head">
-            <h2>À traiter en premier</h2>
-            <span className="muted small">critiques puis hautes · exploit connu · risque Snyk</span>
+            <h2>{tr('À traiter en premier', 'Fix first')}</h2>
+            <span className="muted small">{tr('critiques puis hautes · exploit connu · risque Snyk', 'critical then high · known exploit · Snyk risk')}</span>
           </header>
           {!top ? (
-            <p className="empty">Lecture…</p>
+            <p className="empty">{tr('Lecture…', 'Loading…')}</p>
           ) : !top.length ? (
-            <p className="empty">Aucune issue critique ou haute ouverte. 🎉</p>
+            <p className="empty">{tr('Aucune issue critique ou haute ouverte. 🎉', 'No open critical or high issue. 🎉')}</p>
           ) : (
             <ol className="snyk-top">
               {top.map((i) => (
@@ -877,8 +946,8 @@ export function SnykPage() {
                     </span>
                   </span>
                   <span className="snyk-top__meta small">
-                    {i.exploit && <span className="tag tag--ko" title="Maturité d’exploit">{i.exploit}</span>}
-                    {i.fixable && <span className="tag tag--ok">corrigeable</span>}
+                    {i.exploit && <span className="tag tag--ko" title={tr('Maturité d’exploit', 'Exploit maturity')}>{i.exploit}</span>}
+                    {i.fixable && <span className="tag tag--ok">{tr('corrigeable', 'fixable')}</span>}
                   </span>
                 </li>
               ))}
@@ -889,17 +958,17 @@ export function SnykPage() {
         {/* Journal */}
         <section className="card">
           <header className="card__head">
-            <h2>Changements des 7 derniers jours</h2>
+            <h2>{tr('Changements des 7 derniers jours', 'Changes in the last 7 days')}</h2>
           </header>
           {!events ? (
-            <p className="empty">Lecture…</p>
+            <p className="empty">{tr('Lecture…', 'Loading…')}</p>
           ) : !events.length ? (
-            <p className="empty small">Aucun changement détecté entre les collectes.</p>
+            <p className="empty small">{tr('Aucun changement détecté entre les collectes.', 'No change detected between collections.')}</p>
           ) : (
             <ul className="snyk-events">
               {events.slice(0, 12).map((e) => (
                 <li key={e.id}>
-                  <span className={`tag ${e.type === 'resolved' ? 'tag--ok' : e.type === 'new' || e.type === 'reopened' ? 'tag--ko' : ''}`}>{EVENT_LABEL[e.type]}</span>
+                  <span className={`tag ${e.type === 'resolved' ? 'tag--ok' : e.type === 'new' || e.type === 'reopened' ? 'tag--ko' : ''}`}>{eventLabel(e.type)}</span>
                   {e.severity && <SevBadge severity={e.severity} />}
                   <span className="snyk-events__body">
                     {e.url ? (
@@ -917,7 +986,7 @@ export function SnykPage() {
                   </span>
                 </li>
               ))}
-              {events.length > 12 && <li className="muted small">… et {events.length - 12} autre(s)</li>}
+              {events.length > 12 && <li className="muted small">{tr(`… et ${events.length - 12} autre(s)`, `… and ${events.length - 12} more`)}</li>}
             </ul>
           )}
         </section>
@@ -929,17 +998,17 @@ export function SnykPage() {
           <h2>
             Issues {page && <span className="muted">· {formatNumber(page.total)}</span>}
           </h2>
-          <div className="segmented segmented--sm" role="group" aria-label="État">
+          <div className="segmented segmented--sm" role="group" aria-label={tr('État', 'State')}>
             {(['open', 'masked', 'ignored', 'resolved'] as DisplayState[]).map((s) => (
               <button key={s} type="button" className={`segmented__item ${stateFilter === s ? 'is-on' : ''}`} onClick={() => setStateFilter(s)}>
-                {STATE_PLURAL[s]}
+                {statePlural(s)}
               </button>
             ))}
           </div>
         </header>
         <div className="snyk-issue-filters">
-          <input className="input" type="search" placeholder="Rechercher : titre, paquet, fichier, CVE…" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <div className="segmented segmented--sm" role="group" aria-label="Sévérité">
+          <input className="input" type="search" placeholder={tr('Rechercher : titre, paquet, fichier, CVE…', 'Search: title, package, file, CVE…')} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <div className="segmented segmented--sm" role="group" aria-label={tr('Sévérité', 'Severity')}>
             {SEVERITIES.map((s) => (
               <button
                 key={s}
@@ -947,42 +1016,42 @@ export function SnykPage() {
                 className={`segmented__item ${sevFilter.includes(s) ? 'is-on' : ''}`}
                 onClick={() => setSevFilter(sevFilter.includes(s) ? sevFilter.filter((x) => x !== s) : [...sevFilter, s])}
               >
-                {SEVERITY_LABEL[s]}
+                {severityLabel(s)}
               </button>
             ))}
           </div>
           <label className="check small">
-            <input type="checkbox" checked={fixableOnly} onChange={(e) => setFixableOnly(e.target.checked)} /> Corrigeables seulement
+            <input type="checkbox" checked={fixableOnly} onChange={(e) => setFixableOnly(e.target.checked)} /> {tr('Corrigeables seulement', 'Fixable only')}
           </label>
-          <select className="input snyk-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Tri">
-            <option value="priority">Tri : priorité</option>
-            <option value="discovered">Tri : découverte récente</option>
-            <option value="updated">Tri : mise à jour récente</option>
-            <option value="project">Tri : projet</option>
+          <select className="input snyk-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label={tr('Tri', 'Sort')}>
+            <option value="priority">{tr('Tri : priorité', 'Sort: priority')}</option>
+            <option value="discovered">{tr('Tri : découverte récente', 'Sort: recently discovered')}</option>
+            <option value="updated">{tr('Tri : mise à jour récente', 'Sort: recently updated')}</option>
+            <option value="project">{tr('Tri : projet', 'Sort: project')}</option>
           </select>
           {projectFilter && (
             <span className="chip">
-              {shortRepo(projectFilter.repo)} · {projectFilter.targetFile || 'code source'}
-              <button type="button" className="chip__x" onClick={() => setProjectFilter(null)} aria-label="Retirer le filtre projet">
+              {shortRepo(projectFilter.repo)} · {projectFilter.targetFile || tr('code source', 'source code')}
+              <button type="button" className="chip__x" onClick={() => setProjectFilter(null)} aria-label={tr('Retirer le filtre projet', 'Remove project filter')}>
                 ✕
               </button>
             </span>
           )}
         </div>
         {!page ? (
-          <p className="empty">Lecture…</p>
+          <p className="empty">{tr('Lecture…', 'Loading…')}</p>
         ) : !page.items.length ? (
-          <p className="empty">Aucune issue pour ces filtres.</p>
+          <p className="empty">{tr('Aucune issue pour ces filtres.', 'No issues for these filters.')}</p>
         ) : (
           <>
             <div className="table-wrap">
               <table className="table table--dense snyk-issues">
                 <thead>
                   <tr>
-                    <th>Sév.</th>
+                    <th>{tr('Sév.', 'Sev.')}</th>
                     <th>Issue</th>
-                    <th>Projet</th>
-                    <th>Découverte</th>
+                    <th>{tr('Projet', 'Project')}</th>
+                    <th>{tr('Découverte', 'Discovered')}</th>
                     <th />
                   </tr>
                 </thead>
@@ -997,7 +1066,7 @@ export function SnykPage() {
                           {i.title}
                         </a>
                         <span className="snyk-issues__meta">
-                          <span className="tag">{KIND_LABEL[i.kind]}</span>
+                          <span className="tag">{kindLabel(i.kind)}</span>
                           <IssueWhere issue={i} />
                           {i.cves.slice(0, 2).map((c) => (
                             <span key={c} className="mono small muted">
@@ -1005,13 +1074,14 @@ export function SnykPage() {
                             </span>
                           ))}
                           {i.exploit && <span className="tag tag--ko">{i.exploit}</span>}
-                          {i.fixable && <span className="tag tag--ok">corrigeable</span>}
-                          {i.displayState === 'ignored' && <span className="tag">ignorée Snyk</span>}
-                          {i.mask?.kind === 'awaiting_fix' && <span className="tag tag--warn">⏳ attend un correctif</span>}
+                          {i.fixable && <span className="tag tag--ok">{tr('corrigeable', 'fixable')}</span>}
+                          {i.displayState === 'ignored' && <span className="tag">{tr('ignorée Snyk', 'ignored in Snyk')}</span>}
+                          {i.mask?.kind === 'awaiting_fix' && <span className="tag tag--warn">⏳ {tr('attend un correctif', 'awaiting fix')}</span>}
                         </span>
                         {i.mask && (
                           <span className="small muted snyk-issues__mask">
-                            {i.mask.kind === 'awaiting_fix' ? '⏳ Attend un correctif' : 'Masquée'} ({i.mask.author}) : « {i.mask.reason} »{i.mask.expiresAt ? ` (jusqu’au ${formatDate(i.mask.expiresAt)})` : ''}
+                            {i.mask.kind === 'awaiting_fix' ? tr('⏳ Attend un correctif', '⏳ Awaiting fix') : tr('Masquée', 'Hidden')} ({i.mask.author}){tr(' : « ', ': “')}{i.mask.reason}{tr(' »', '”')}
+                            {i.mask.expiresAt ? tr(` (jusqu’au ${formatDate(i.mask.expiresAt)})`, ` (until ${formatDate(i.mask.expiresAt)})`) : ''}
                           </span>
                         )}
                       </td>
@@ -1019,16 +1089,17 @@ export function SnykPage() {
                         {!selection.org && <span className="muted">{i.orgName} · </span>}
                         {shortRepo(i.repo)}
                         <br />
-                        <span className="muted">{i.targetFile || 'code source'}</span>
+                        <span className="muted">{i.targetFile || tr('code source', 'source code')}</span>
                       </td>
-                      <td className="small nowrap" title={`Vue la première fois par l’outil le ${formatDate(i.firstSeenAt)}`}>
+                      <td className="small nowrap" title={tr(`Vue la première fois par l’outil le ${formatDate(i.firstSeenAt)}`, `First seen by the tool on ${formatDate(i.firstSeenAt)}`)}>
                         {formatDate(i.createdAt)}
-                        {i.resolvedAt && <span className="muted"><br />résolue {formatDate(i.resolvedAt)}</span>}
+                        {i.resolvedAt && <span className="muted"><br />
+                            {tr('résolue', 'resolved')} {formatDate(i.resolvedAt)}</span>}
                       </td>
                       <td className="num">
                         {i.displayState !== 'resolved' && (
                           <button type="button" className="btn btn--ghost btn--sm" onClick={() => setMasking(i)}>
-                            {i.displayState === 'masked' ? 'Démasquer' : 'Masquer'}
+                            {i.displayState === 'masked' ? tr('Démasquer', 'Unhide') : tr('Masquer', 'Hide')}
                           </button>
                         )}
                       </td>
@@ -1039,13 +1110,18 @@ export function SnykPage() {
             </div>
             {page.items.length < page.total && (
               <button type="button" className="btn btn--sm snyk-more" onClick={loadMore} disabled={loadingIssues}>
-                {loadingIssues ? 'Lecture…' : `Afficher plus (${formatNumber(page.total - page.items.length)} restantes)`}
+                {loadingIssues
+                  ? tr('Lecture…', 'Loading…')
+                  : tr(`Afficher plus (${formatNumber(page.total - page.items.length)} restantes)`, `Show more (${formatNumber(page.total - page.items.length)} remaining)`)}
               </button>
             )}
           </>
         )}
         <p className="muted small legend">
-          « Masquer » ne s’applique qu’ici : l’issue reste ouverte dans Snyk mais sort des compteurs, du top et des alertes. Liens : page du projet dans Snyk, sur l’issue.
+          {tr(
+            '« Masquer » ne s’applique qu’ici : l’issue reste ouverte dans Snyk mais sort des compteurs, du top et des alertes. Liens : page du projet dans Snyk, sur l’issue.',
+            '“Hide” applies here only: the issue stays open in Snyk but leaves the counters, the top list and alerts. Links: the project page in Snyk, on the issue.',
+          )}
         </p>
       </section>
 

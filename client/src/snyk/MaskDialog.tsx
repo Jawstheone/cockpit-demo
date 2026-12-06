@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { snykApi } from '../api';
 import { ErrorBox, Modal, toError } from '../config/Modal';
-import { SEVERITY_LABEL, formatDate } from './format';
+import { tr } from '../i18n';
+import { severityLabel, formatDate } from './format';
 import type { IssueView, MaskRow } from './types';
 
 const AUTHOR_PREF = 'cockpit.snyk.author';
@@ -58,21 +59,21 @@ export function MaskDialog({ issue, onClose, onDone }: { issue: IssueView; onClo
 
   return (
     <Modal
-      title={masked ? 'Démasquer l’issue' : 'Masquer l’issue'}
+      title={masked ? tr('Démasquer l’issue', 'Unhide issue') : tr('Masquer l’issue', 'Hide issue')}
       onClose={onClose}
       footer={
         <>
           <button type="button" className="btn btn--ghost" onClick={onClose}>
-            Annuler
+            {tr('Annuler', 'Cancel')}
           </button>
           <button type="button" className="btn btn--primary" onClick={submit} disabled={!valid || busy}>
-            {busy ? '…' : masked ? 'Démasquer' : 'Masquer'}
+            {busy ? '…' : masked ? tr('Démasquer', 'Unhide') : tr('Masquer', 'Hide')}
           </button>
         </>
       }
     >
       <p style={{ margin: 0 }}>
-        <span className={`sev sev--${issue.severity}`}>{SEVERITY_LABEL[issue.severity]}</span> <strong>{issue.title}</strong>
+        <span className={`sev sev--${issue.severity}`}>{severityLabel(issue.severity)}</span> <strong>{issue.title}</strong>
         <br />
         <span className="muted small">
           {issue.packageName ? `${issue.packageName}@${issue.packageVersion}` : issue.file} · {issue.projectName}
@@ -80,62 +81,73 @@ export function MaskDialog({ issue, onClose, onDone }: { issue: IssueView; onClo
       </p>
       <p className="muted small" style={{ margin: 0 }}>
         {masked
-          ? 'L’issue redeviendra ouverte dans l’outil : compteurs, top et alertes Teams.'
-          : 'L’issue sort des compteurs « ouvertes », du top et des alertes Teams, dans cet outil uniquement : elle reste ouverte dans Snyk.'}
+          ? tr('L’issue redeviendra ouverte dans l’outil : compteurs, top et alertes Teams.', 'The issue will be open again in the tool: counters, top list and Teams alerts.')
+          : tr(
+              'L’issue sort des compteurs « ouvertes », du top et des alertes Teams, dans cet outil uniquement : elle reste ouverte dans Snyk.',
+              'The issue leaves the “open” counters, the top list and Teams alerts, in this tool only: it stays open in Snyk.',
+            )}
       </p>
       {masked && issue.mask && (
         <div className="banner banner--info">
           <span>
-            {issue.mask.kind === 'awaiting_fix' ? 'En attente d’un correctif depuis le' : 'Masquée le'} {formatDate(issue.mask.createdAt)} par <strong>{issue.mask.author}</strong>
-            {issue.mask.expiresAt ? `, jusqu’au ${formatDate(issue.mask.expiresAt)}` : ', sans expiration'}
+            {issue.mask.kind === 'awaiting_fix' ? tr('En attente d’un correctif depuis le', 'Awaiting fix since') : tr('Masquée le', 'Hidden on')} {formatDate(issue.mask.createdAt)}{' '}
+            {tr('par', 'by')} <strong>{issue.mask.author}</strong>
+            {issue.mask.expiresAt ? tr(`, jusqu’au ${formatDate(issue.mask.expiresAt)}`, `, until ${formatDate(issue.mask.expiresAt)}`) : tr(', sans expiration', ', no expiry')}
           </span>
-          <span>« {issue.mask.reason} »</span>
+          <span>{tr(`« ${issue.mask.reason} »`, `“${issue.mask.reason}”`)}</span>
         </div>
       )}
       {!masked && (
-        <div className="mask-kinds" role="radiogroup" aria-label="Type de masquage">
+        <div className="mask-kinds" role="radiogroup" aria-label={tr('Type de masquage', 'Hide type')}>
           <label className={`mask-kind ${kind === 'awaiting_fix' ? 'is-on' : ''} ${issue.fixable ? 'is-disabled' : ''}`}>
             <input type="radio" name="mask-kind" checked={kind === 'awaiting_fix'} disabled={issue.fixable} onChange={() => setKind('awaiting_fix')} />
             <span>
-              <strong>⏳ En attente d’un correctif</strong>
+              <strong>⏳ {tr('En attente d’un correctif', 'Awaiting fix')}</strong>
               <span className="muted small">
                 {issue.fixable
-                  ? 'Snyk propose déjà un correctif : à appliquer plutôt qu’attendre.'
-                  : 'Pas de correctif aujourd’hui. Dès que Snyk en propose un, l’issue est démasquée et une alerte Teams « correctif disponible » part.'}
+                  ? tr('Snyk propose déjà un correctif : à appliquer plutôt qu’attendre.', 'Snyk already offers a fix: apply it rather than wait.')
+                  : tr(
+                      'Pas de correctif aujourd’hui. Dès que Snyk en propose un, l’issue est démasquée et une alerte Teams « correctif disponible » part.',
+                      'No fix today. As soon as Snyk offers one, the issue is unhidden and a “fix available” Teams alert is sent.',
+                    )}
               </span>
             </span>
           </label>
           <label className={`mask-kind ${kind === 'accepted' ? 'is-on' : ''}`}>
             <input type="radio" name="mask-kind" checked={kind === 'accepted'} onChange={() => setKind('accepted')} />
             <span>
-              <strong>Risque accepté</strong>
-              <span className="muted small">Faux positif, code non exposé… Masquée jusqu’à l’expiration choisie.</span>
+              <strong>{tr('Risque accepté', 'Accepted risk')}</strong>
+              <span className="muted small">{tr('Faux positif, code non exposé… Masquée jusqu’à l’expiration choisie.', 'False positive, code not exposed… Hidden until the chosen expiry.')}</span>
             </span>
           </label>
         </div>
       )}
       {!masked && (
         <label className="field">
-          <span className="field__label">Motif</span>
+          <span className="field__label">{tr('Motif', 'Reason')}</span>
           <textarea
             className="input"
             rows={3}
             maxLength={500}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder={kind === 'awaiting_fix' ? 'Ex. pas de version corrigée de qs compatible avec express 4' : 'Faux positif, code non exposé, correctif prévu au sprint…'}
+            placeholder={
+              kind === 'awaiting_fix'
+                ? tr('Ex. pas de version corrigée de qs compatible avec express 4', 'E.g. no fixed version of qs compatible with express 4')
+                : tr('Faux positif, code non exposé, correctif prévu au sprint…', 'False positive, code not exposed, fix planned for the sprint…')
+            }
             autoFocus
           />
         </label>
       )}
       <div className="field-row">
         <label className="field">
-          <span className="field__label">Auteur</span>
-          <input className="input" maxLength={80} value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Prénom Nom" />
+          <span className="field__label">{tr('Auteur', 'Author')}</span>
+          <input className="input" maxLength={80} value={author} onChange={(e) => setAuthor(e.target.value)} placeholder={tr('Prénom Nom', 'First Last')} />
         </label>
         {!masked && kind === 'accepted' && (
           <label className="field">
-            <span className="field__label">Expire le (optionnel)</span>
+            <span className="field__label">{tr('Expire le (optionnel)', 'Expires on (optional)')}</span>
             <input className="input" type="date" min={inDays(1)} value={expires} onChange={(e) => setExpires(e.target.value)} />
           </label>
         )}
@@ -143,12 +155,17 @@ export function MaskDialog({ issue, onClose, onDone }: { issue: IssueView; onClo
       <ErrorBox error={error} />
       {history && history.length > 0 && (
         <details>
-          <summary className="small muted">Historique ({history.length})</summary>
+          <summary className="small muted">{tr('Historique', 'History')} ({history.length})</summary>
           <ul className="small mask-history">
             {history.map((m) => (
               <li key={m.id}>
-                {formatDate(m.createdAt)} · {m.author} : « {m.reason} »
-                {m.removedAt ? ` — levé le ${formatDate(m.removedAt)} par ${m.removedBy}` : m.expiresAt ? ` — jusqu’au ${formatDate(m.expiresAt)}` : ''}
+                {formatDate(m.createdAt)} · {m.author}
+                {tr(` : « ${m.reason} »`, `: “${m.reason}”`)}
+                {m.removedAt
+                  ? tr(` — levé le ${formatDate(m.removedAt)} par ${m.removedBy}`, ` — lifted on ${formatDate(m.removedAt)} by ${m.removedBy}`)
+                  : m.expiresAt
+                    ? tr(` — jusqu’au ${formatDate(m.expiresAt)}`, ` — until ${formatDate(m.expiresAt)}`)
+                    : ''}
               </li>
             ))}
           </ul>
