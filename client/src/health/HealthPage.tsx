@@ -4,6 +4,7 @@ import { healthApi } from '../api';
 import { ErrorBox, Modal, toError } from '../config/Modal';
 import { formatBytes, ServerDialog, ServersBand } from './Servers';
 import type { AppLogs, CheckResult, HealthEnv, HealthTargets, RestartJob, RestartPhase, ServerPlan, ServersData } from './types';
+import { locale, tr } from '../i18n';
 
 type Target = { env: string; brandKey: string };
 type Dialog =
@@ -24,16 +25,16 @@ function readAuto() {
   }
 }
 
-const PHASE: Record<RestartPhase, { label: string; tone: string }> = {
-  precheck: { label: 'vérification', tone: '' },
-  pending: { label: 'en attente', tone: '' },
-  skipped: { label: 'déjà UP', tone: 'ok' },
-  restarting: { label: 'redémarrage…', tone: 'warn' },
-  waiting: { label: 'attente du 200…', tone: 'warn' },
-  up: { label: 'UP', tone: 'ok' },
-  timeout: { label: 'toujours KO', tone: 'ko' },
-  error: { label: 'erreur', tone: 'ko' },
-};
+const PHASE = (): Record<RestartPhase, { label: string; tone: string }> => ({
+  precheck: { label: tr('vérification', 'checking'), tone: '' },
+  pending: { label: tr('en attente', 'pending'), tone: '' },
+  skipped: { label: tr('déjà UP', 'already up'), tone: 'ok' },
+  restarting: { label: tr('redémarrage…', 'restarting…'), tone: 'warn' },
+  waiting: { label: tr('attente du 200…', 'waiting for 200…'), tone: 'warn' },
+  up: { label: tr('UP', 'up'), tone: 'ok' },
+  timeout: { label: tr('toujours KO', 'still down'), tone: 'ko' },
+  error: { label: tr('erreur', 'error'), tone: 'ko' },
+});
 
 const hostOf = (url: string | null) => {
   try {
@@ -150,7 +151,7 @@ export function HealthPage() {
   if (!targets) {
     return (
       <main className="main">
-        {error ? <div className="banner banner--error">{error}</div> : <p className="empty">Lecture de la configuration…</p>}
+        {error ? <div className="banner banner--error">{error}</div> : <p className="empty">{tr('Lecture de la configuration…', 'Loading configuration…')}</p>}
       </main>
     );
   }
@@ -172,9 +173,9 @@ export function HealthPage() {
       {error && <div className="banner banner--error">{error}</div>}
       {!targets.azure.ok && (
         <div className="banner banner--warn">
-          Logs et redémarrage indisponibles : {targets.azure.error}{' '}
+          {tr('Logs et redémarrage indisponibles :', 'Logs and restart unavailable:')} {targets.azure.error}{' '}
           <button type="button" className="linkish linkish--inline" onClick={loadTargets}>
-            Réessayer
+            {tr('Réessayer', 'Retry')}
           </button>
         </div>
       )}
@@ -182,14 +183,14 @@ export function HealthPage() {
       {job && (
         <section className={`card ${running ? 'card--pending' : ''}`}>
           <header className="card__head">
-            <h2>{running ? 'Redémarrage en cours' : 'Dernier redémarrage'}</h2>
+            <h2>{running ? tr('Redémarrage en cours', 'Restart in progress') : tr('Dernier redémarrage', 'Last restart')}</h2>
             <div className="row-actions row-actions--tight">
               <button type="button" className="btn btn--sm" onClick={() => setDialog({ kind: 'job' })}>
-                Détail
+                {tr('Détail', 'Details')}
               </button>
               {!running && (
                 <button type="button" className="btn btn--ghost btn--sm" onClick={() => setJob(null)}>
-                  Masquer
+                  {tr('Masquer', 'Hide')}
                 </button>
               )}
             </div>
@@ -211,27 +212,27 @@ export function HealthPage() {
       <section className="card">
         <header className="card__head">
           <h2>
-            État des sites{' '}
+            {tr('État des sites', 'Site status')}{' '}
             {all.length > 0 && (
               <span className={`tag ${ko.length ? 'tag--ko' : 'tag--ok'}`}>
-                {ko.length ? `${ko.length} KO` : 'tout est UP'}
+                {ko.length ? tr(`${ko.length} KO`, `${ko.length} down`) : tr('tout est UP', 'all up')}
               </span>
             )}{' '}
-            {migrated.length > 0 && <span className="tag tag--migrated">{migrated.length} migré(s)</span>}
+            {migrated.length > 0 && <span className="tag tag--migrated">{migrated.length > 1 ? tr(`${migrated.length} migrés`, `${migrated.length} migrated`) : tr(`${migrated.length} migré`, `${migrated.length} migrated`)}</span>}
           </h2>
           <div className="row-actions row-actions--tight">
             <span className="muted small">
-              {checkedAt ? `vérifié à ${new Date(checkedAt).toLocaleTimeString('fr-FR')}` : ''}
+              {checkedAt ? tr(`vérifié à ${new Date(checkedAt).toLocaleTimeString(locale())}`, `checked at ${new Date(checkedAt).toLocaleTimeString(locale())}`) : ''}
               {targets.azure.ok && targets.azure.subscription ? ` · Azure : ${targets.azure.subscription}` : ''}
             </span>
             <select className="input input--inline health-auto" value={auto} onChange={(e) => setAuto(Number(e.target.value))}>
-              <option value={0}>Auto : non</option>
-              <option value={2}>Auto : 2 min</option>
-              <option value={5}>Auto : 5 min</option>
-              <option value={15}>Auto : 15 min</option>
+              <option value={0}>{tr('Auto : non', 'Auto: off')}</option>
+              <option value={2}>{tr('Auto : 2 min', 'Auto: 2 min')}</option>
+              <option value={5}>{tr('Auto : 5 min', 'Auto: 5 min')}</option>
+              <option value={15}>{tr('Auto : 15 min', 'Auto: 15 min')}</option>
             </select>
             <button type="button" className="btn btn--primary btn--sm" onClick={() => check(envKeys)} disabled={checking.length > 0}>
-              {checking.length ? 'Vérification…' : 'Tout vérifier'}
+              {checking.length ? tr('Vérification…', 'Checking…') : tr('Tout vérifier', 'Check all')}
             </button>
           </div>
         </header>
@@ -253,7 +254,7 @@ export function HealthPage() {
                           <button
                             type="button"
                             className="btn btn--ghost btn--sm"
-                            title={`Vérifier ${env.label}`}
+                            title={tr(`Vérifier ${env.label}`, `Check ${env.label}`)}
                             onClick={() => check([env.key])}
                             disabled={checking.includes(env.key)}
                           >
@@ -268,12 +269,12 @@ export function HealthPage() {
                                 setDialog({
                                   kind: 'restart',
                                   onlyKo: true,
-                                  title: `Redémarrer les KO — ${env.label}`,
+                                  title: tr(`Redémarrer les KO — ${env.label}`, `Restart down sites — ${env.label}`),
                                   targets: kos.map((brandKey) => ({ env: env.key, brandKey })),
                                 })
                               }
                             >
-                              Redémarrer {kos.length} KO
+                              {tr(`Redémarrer ${kos.length} KO`, `Restart ${kos.length} down`)}
                             </button>
                           )}
                         </span>
@@ -301,11 +302,11 @@ export function HealthPage() {
                         <button
                           type="button"
                           className={`cell hcell ${phase ? 'hcell--busy' : r ? (r.migrated ? 'hcell--migrated' : r.ok ? 'hcell--ok' : 'hcell--ko') : ''} ${busy ? 'is-busy' : ''}`}
-                          title={r?.redirectedTo ? `Redirigé vers ${r.redirectedTo}` : undefined}
+                          title={r?.redirectedTo ? tr(`Redirigé vers ${r.redirectedTo}`, `Redirected to ${r.redirectedTo}`) : undefined}
                           onClick={() => setDialog({ kind: 'cell', env: env.key, brandKey: brand.key })}
                         >
                           <span className="hcell__status">
-                            {phase ? PHASE[phase].label : r ? (r.ok ? 'UP' : r.status ? `KO ${r.status}` : `KO ${r.error ?? ''}`) : busy ? '…' : '—'}
+                            {phase ? PHASE()[phase].label : r ? (r.ok ? tr('UP', 'Up') : r.status ? tr(`KO ${r.status}`, `Down ${r.status}`) : tr(`KO ${r.error ?? ''}`, `Down ${r.error ?? ''}`)) : busy ? '…' : '—'}
                           </span>
                           {r && !phase && <span className="muted small">{seconds(r.durationMs)}</span>}
                           {(() => {
@@ -313,7 +314,10 @@ export function HealthPage() {
                             if (!usage || usage.memBytes === null) return null;
                             const share = Math.min(1, usage.memShare ?? 0);
                             return (
-                              <span className="hcell__mem" title={`Mémoire de l'app : ${formatBytes(usage.memBytes)}${usage.memShare !== null ? ` (${Math.round(share * 100)} % du serveur)` : ''}`}>
+                              <span className="hcell__mem" title={tr(
+                                `Mémoire de l'app : ${formatBytes(usage.memBytes)}${usage.memShare !== null ? ` (${Math.round(share * 100)} % du serveur)` : ''}`,
+                                `App memory: ${formatBytes(usage.memBytes)}${usage.memShare !== null ? ` (${Math.round(share * 100)}% of the server)` : ''}`,
+                              )}>
                                 <span className="membar__track">
                                   <span className="membar__fill" style={{ width: `${Math.max(3, share * 100)}%` }} />
                                 </span>
@@ -321,7 +325,7 @@ export function HealthPage() {
                               </span>
                             );
                           })()}
-                          {r && !phase && r.migrated && <span className="hcell__flag">⇢ Migré</span>}
+                          {r && !phase && r.migrated && <span className="hcell__flag">⇢ {tr('Migré', 'Migrated')}</span>}
                           {r && !phase && r.redirectedTo && !r.migrated && (
                             <span className="hcell__flag hcell__flag--redirect">↪ {hostOf(r.redirectedTo)}</span>
                           )}
@@ -335,8 +339,10 @@ export function HealthPage() {
           </table>
         </div>
         <p className="muted small legend">
-          Un site est UP s'il répond 200 (redirections suivies, timeout {targets.mock ? 'simulé' : '30 s'}), avec les
-          en-têtes d'un navigateur, que le CDN exige. Clic sur une case : logs et redémarrage.
+          {tr(
+            `Un site est UP s'il répond 200 (redirections suivies, timeout ${targets.mock ? 'simulé' : '30 s'}), avec les en-têtes d'un navigateur, que le CDN exige. Clic sur une case : logs et redémarrage.`,
+            `A site is up if it returns 200 (redirects followed, timeout ${targets.mock ? 'simulated' : '30 s'}), with browser headers, as required by the CDN. Click a cell for logs and restart.`,
+          )}
         </p>
       </section>
 
@@ -355,7 +361,7 @@ export function HealthPage() {
             setDialog({
               kind: 'restart',
               onlyKo: false,
-              title: `Redémarrer ${brandName(dialog.brandKey)} — ${envOf(dialog.env).label}`,
+              title: tr(`Redémarrer ${brandName(dialog.brandKey)} — ${envOf(dialog.env).label}`, `Restart ${brandName(dialog.brandKey)} — ${envOf(dialog.env).label}`),
               targets: [{ env: dialog.env, brandKey: dialog.brandKey }],
             })
           }
@@ -389,18 +395,18 @@ export function HealthPage() {
       )}
       {dialog?.kind === 'job' && job && (
         <Modal
-          title={job.state === 'running' ? 'Redémarrage en cours' : 'Redémarrage terminé'}
+          title={job.state === 'running' ? tr('Redémarrage en cours', 'Restart in progress') : tr('Redémarrage terminé', 'Restart finished')}
           onClose={() => setDialog(null)}
           wide
           footer={
             <button type="button" className="btn btn--primary" onClick={() => setDialog(null)}>
-              Fermer
+              {tr('Fermer', 'Close')}
             </button>
           }
         >
           <JobSummary job={job} brandName={brandName} envLabel={(k) => envOf(k)?.label ?? k} />
           {job.state === 'running' && (
-            <p className="notice-inline">Tu peux fermer cette fenêtre : le suivi continue en haut de la page.</p>
+            <p className="notice-inline">{tr('Tu peux fermer cette fenêtre : le suivi continue en haut de la page.', 'You can close this window: progress stays visible at the top of the page.')}</p>
           )}
         </Modal>
       )}
@@ -416,8 +422,8 @@ function JobSummary({ job, brandName, envLabel }: { job: RestartJob; brandName: 
           <tr>
             <th>App</th>
             <th>Web App</th>
-            <th>État</th>
-            <th>Détail</th>
+            <th>{tr('État', 'Status')}</th>
+            <th>{tr('Détail', 'Details')}</th>
           </tr>
         </thead>
         <tbody>
@@ -428,10 +434,13 @@ function JobSummary({ job, brandName, envLabel }: { job: RestartJob; brandName: 
               </td>
               <td className="mono small">{i.app}</td>
               <td>
-                <span className={`tag ${PHASE[i.phase].tone ? `tag--${PHASE[i.phase].tone}` : ''}`}>{PHASE[i.phase].label}</span>
+                <span className={`tag ${PHASE()[i.phase].tone ? `tag--${PHASE()[i.phase].tone}` : ''}`}>{PHASE()[i.phase].label}</span>
               </td>
               <td className="small muted">
-                {i.message ?? (i.phase === 'waiting' ? `essai ${i.attempts}${i.lastStatus ? `, dernier HTTP ${i.lastStatus}` : ''}` : '')}
+                {i.message ??
+                  (i.phase === 'waiting'
+                    ? tr(`essai ${i.attempts}${i.lastStatus ? `, dernier HTTP ${i.lastStatus}` : ''}`, `attempt ${i.attempts}${i.lastStatus ? `, last HTTP ${i.lastStatus}` : ''}`)
+                    : '')}
               </td>
             </tr>
           ))}
@@ -472,36 +481,36 @@ function CellDialog({
       footer={
         <>
           <button type="button" className="btn btn--ghost" onClick={onCheck}>
-            Revérifier
+            {tr('Revérifier', 'Re-check')}
           </button>
           <button type="button" className="btn" onClick={onLogs} disabled={!azureOk || !app?.app}>
-            Voir les logs
+            {tr('Voir les logs', 'View logs')}
           </button>
           {env.allowRestart && (
             <button type="button" className="btn btn--danger" onClick={onRestart} disabled={!azureOk || !app?.app || running}>
-              Redémarrer…
+              {tr('Redémarrer…', 'Restart…')}
             </button>
           )}
         </>
       }
     >
       <dl className="facts">
-        <dt>État</dt>
+        <dt>{tr('État', 'Status')}</dt>
         <dd>
           {result ? (
             <span className={`tag ${result.ok ? 'tag--ok' : 'tag--ko'}`}>
-              {result.ok ? 'UP' : 'KO'} {result.status ? `HTTP ${result.status}` : (result.error ?? '')}
+              {result.ok ? tr('UP', 'Up') : tr('KO', 'Down')} {result.status ? `HTTP ${result.status}` : (result.error ?? '')}
             </span>
           ) : (
             '—'
           )}
-          {result && <span className="muted small"> {seconds(result.durationMs)} · {new Date(result.checkedAt).toLocaleTimeString('fr-FR')}</span>}
+          {result && <span className="muted small"> {seconds(result.durationMs)} · {new Date(result.checkedAt).toLocaleTimeString(locale())}</span>}
         </dd>
         {result?.redirectedTo && (
           <>
-            <dt>{result.migrated ? 'Migré' : 'Redirigé'}</dt>
+            <dt>{result.migrated ? tr('Migré', 'Migrated') : tr('Redirigé', 'Redirected')}</dt>
             <dd>
-              {result.migrated && <span className="tag tag--migrated">Migré vers le site groupe</span>}{' '}
+              {result.migrated && <span className="tag tag--migrated">{tr('Migré vers le site groupe', 'Migrated to the group site')}</span>}{' '}
               <a href={safeHref(result.redirectedTo)} target="_blank" rel="noreferrer" className="mono small">
                 {result.redirectedTo}
               </a>
@@ -515,24 +524,26 @@ function CellDialog({
               {app.url}
             </a>
           ) : (
-            'non configurée'
+            tr('non configurée', 'not configured')
           )}
         </dd>
         <dt>Web App</dt>
         <dd className="mono small">
-          {app?.app ?? 'non configurée'}
+          {app?.app ?? tr('non configurée', 'not configured')}
           {app?.slot && ` · slot ${app.slot}`}
         </dd>
-        <dt>Groupe</dt>
+        <dt>{tr('Groupe', 'Resource group')}</dt>
         <dd className="mono small">{env.resourceGroup}</dd>
       </dl>
       {!env.allowRestart && (
         <p className="notice-inline">
-          Redémarrage désactivé sur {env.label} (<code>allowRestart</code> dans <code>config/brands.json</code>).
+          {tr(`Redémarrage désactivé sur ${env.label}`, `Restart disabled on ${env.label}`)} (<code>allowRestart</code> {tr('dans', 'in')} <code>config/brands.json</code>).
         </p>
       )}
       {env.note === 'via CDN' && result && !result.ok && (
-        <p className="notice-inline">Compare avec Staging origin : si l'origin est UP, le problème vient du CDN, pas de l'app.</p>
+        <p className="notice-inline">
+          {tr("Compare avec Staging origin : si l'origin est UP, le problème vient du CDN, pas de l'app.", 'Compare with Staging origin: if the origin is up, the problem comes from the CDN, not the app.')}
+        </p>
       )}
     </Modal>
   );
@@ -579,23 +590,23 @@ function LogsDialog({ env, brandKey, brandName, onClose }: { env: HealthEnv; bra
       footer={
         <>
           <button type="button" className="btn btn--ghost" onClick={() => file && navigator.clipboard?.writeText(lines.join('\n'))} disabled={!file}>
-            Copier
+            {tr('Copier', 'Copy')}
           </button>
           <button type="button" className="btn" onClick={load} disabled={loading}>
-            {loading ? 'Lecture…' : 'Recharger'}
+            {loading ? tr('Lecture…', 'Loading…') : tr('Recharger', 'Reload')}
           </button>
           <button type="button" className="btn btn--primary" onClick={onClose}>
-            Fermer
+            {tr('Fermer', 'Close')}
           </button>
         </>
       }
     >
-      {!logs && !error && <p className="empty">Lecture des logs Azure…</p>}
+      {!logs && !error && <p className="empty">{tr('Lecture des logs Azure…', 'Loading Azure logs…')}</p>}
       <ErrorBox error={error} />
       {logs && (
         <>
           <p className="muted small">
-            <span className="mono">{logs.app}{logs.slot ? ` / ${logs.slot}` : ''}</span> · {logs.resourceGroup} · état Azure :{' '}
+            <span className="mono">{logs.app}{logs.slot ? ` / ${logs.slot}` : ''}</span> · {logs.resourceGroup} · {tr('état Azure :', 'Azure state:')}{' '}
             <span className={`tag ${logs.state === 'Running' ? 'tag--ok' : 'tag--ko'}`}>{logs.state ?? '?'}</span>
           </p>
           {logs.errors.map((e) => (
@@ -609,14 +620,14 @@ function LogsDialog({ env, brandKey, brandName, onClose }: { env: HealthEnv; bra
                 <div className="segmented segmented--sm">
                   {logs.files.map((f, i) => (
                     <button key={f.name} type="button" className={`segmented__item ${i === tab ? 'is-on' : ''}`} onClick={() => setTab(i)} title={f.name}>
-                      {f.kind === 'app' ? 'Application' : f.kind === 'platform' ? 'Plateforme' : 'Kudu'} ·{' '}
-                      {new Date(f.lastUpdated).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                      {f.kind === 'app' ? 'Application' : f.kind === 'platform' ? tr('Plateforme', 'Platform') : 'Kudu'} ·{' '}
+                      {new Date(f.lastUpdated).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                     </button>
                   ))}
                 </div>
                 <label className="check">
                   <input type="checkbox" checked={onlyErrors} onChange={() => setOnlyErrors((o) => !o)} />
-                  Erreurs seulement
+                  {tr('Erreurs seulement', 'Errors only')}
                 </label>
               </div>
               {file?.error && <p className="warn-inline">{file.error}</p>}
@@ -628,23 +639,23 @@ function LogsDialog({ env, brandKey, brandName, onClose }: { env: HealthEnv; bra
                         {'\n'}
                       </span>
                     ))
-                  : 'Aucune ligne.'}
+                  : tr('Aucune ligne.', 'No lines.')}
               </pre>
               <p className="muted small">
-                {file?.name} · {lines.length} dernière(s) ligne(s)
+                {file?.name} · {lines.length > 1 ? tr(`${lines.length} dernières lignes`, `last ${lines.length} lines`) : tr(`${lines.length} dernière ligne`, `last ${lines.length} line`)}
               </p>
             </>
           ) : (
-            <p className="muted">Aucun fichier de log trouvé.</p>
+            <p className="muted">{tr('Aucun fichier de log trouvé.', 'No log files found.')}</p>
           )}
-          <h3 className="small">Journal d'activité Azure (24 h)</h3>
+          <h3 className="small">{tr("Journal d'activité Azure (24 h)", 'Azure activity log (24 h)')}</h3>
           {logs.activity.length ? (
             <div className="table-wrap">
               <table className="table table--dense">
                 <tbody>
                   {logs.activity.slice(0, 30).map((a, i) => (
                     <tr key={i}>
-                      <td className="small muted">{new Date(a.at).toLocaleString('fr-FR')}</td>
+                      <td className="small muted">{new Date(a.at).toLocaleString(locale())}</td>
                       <td className="small">{a.operation}</td>
                       <td>
                         <span className={`tag ${/succeed/i.test(a.status) ? 'tag--ok' : /fail/i.test(a.status) ? 'tag--ko' : ''}`}>{a.status}</span>
@@ -656,7 +667,7 @@ function LogsDialog({ env, brandKey, brandName, onClose }: { env: HealthEnv; bra
               </table>
             </div>
           ) : (
-            <p className="muted small">Aucun événement.</p>
+            <p className="muted small">{tr('Aucun événement.', 'No events.')}</p>
           )}
         </>
       )}
@@ -703,10 +714,10 @@ function RestartDialog({
       footer={
         <>
           <button type="button" className="btn btn--ghost" onClick={onClose}>
-            Annuler
+            {tr('Annuler', 'Cancel')}
           </button>
           <button type="button" className="btn btn--danger" onClick={start} disabled={busy}>
-            {busy ? 'Envoi…' : 'Confirmer le redémarrage'}
+            {busy ? tr('Envoi…', 'Sending…') : tr('Confirmer le redémarrage', 'Confirm restart')}
           </button>
         </>
       }
@@ -727,9 +738,9 @@ function RestartDialog({
         })}
       </ul>
       <p className="notice-inline">
-        {onlyKo ? 'Chaque site est revérifié juste avant : ceux qui répondent 200 ne sont pas redémarrés. ' : ''}
-        Le site est indisponible le temps du redémarrage, puis l'outil attend son retour en 200 (3 min maximum).
-        {preprod && ' En pré-prod, seul le slot redémarre : la production n’est pas touchée.'}
+        {onlyKo ? tr('Chaque site est revérifié juste avant : ceux qui répondent 200 ne sont pas redémarrés. ', 'Each site is re-checked just before: those returning 200 are not restarted. ') : ''}
+        {tr("Le site est indisponible le temps du redémarrage, puis l'outil attend son retour en 200 (3 min maximum).", 'The site is unavailable during the restart, then the tool waits for it to return 200 (3 min max).')}
+        {preprod && tr(' En pré-prod, seul le slot redémarre : la production n’est pas touchée.', ' In Pre-prod, only the slot restarts: production is not affected.')}
       </p>
       <ErrorBox error={error} />
     </Modal>

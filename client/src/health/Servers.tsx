@@ -2,18 +2,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { healthApi } from '../api';
 import { ErrorBox, Modal, toError } from '../config/Modal';
 import type { MetricPoint, ServerDetail, ServerMetric, ServerPlan, ServersData } from './types';
+import { lang, locale, tr } from '../i18n';
 
 const WARN = 70;
 const ALERT = 85;
 const INSTANCE_COLORS = ['#7d9dff', '#c084fc', '#2dd4bf', '#fbbf24', '#f472b6', '#a3e635'];
 
 export const tone = (v: number | null) => (v === null ? 'var(--text-muted)' : v >= ALERT ? 'var(--ko)' : v >= WARN ? 'var(--warn)' : 'var(--ok)');
-const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v)} %`);
+const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v)}${tr(' %', '%')}`);
+/** Separateur decimal de la langue courante. */
+const dec = (s: string) => (lang() === 'en' ? s : s.replace('.', ','));
 
 export function formatBytes(bytes: number | null) {
   if (bytes === null) return '—';
   const mo = bytes / 1024 ** 2;
-  return mo >= 1000 ? `${(mo / 1024).toFixed(1).replace('.', ',')} Go` : `${Math.round(mo)} Mo`;
+  return mo >= 1000 ? `${dec((mo / 1024).toFixed(1))} ${tr('Go', 'GB')}` : `${Math.round(mo)} ${tr('Mo', 'MB')}`;
 }
 
 const level = (plan: ServerPlan) => Math.max(plan.cpu?.now ?? 0, plan.ram?.now ?? 0);
@@ -66,7 +69,7 @@ function MetricBlock({ label, metric, sub, compact }: { label: string; metric: S
       {metric && (
         <span className="metric__foot">
           <span>−1 h</span>
-          <span>pic {pct(metric.peak)}</span>
+          <span>{tr('pic', 'peak')} {pct(metric.peak)}</span>
         </span>
       )}
     </div>
@@ -77,7 +80,8 @@ function MetricBlock({ label, metric, sub, compact }: { label: string; metric: S
 
 function ServerCard({ plan, compact, onOpen }: { plan: ServerPlan; compact: boolean; onOpen: () => void }) {
   const lvl = level(plan);
-  const ramUsed = plan.memGb && plan.ram?.now != null ? `${((plan.memGb * plan.ram.now) / 100).toFixed(1).replace('.', ',')} / ${String(plan.memGb).replace('.', ',')} Go` : 'mémoire';
+  const ramUsed =
+    plan.memGb && plan.ram?.now != null ? `${dec(((plan.memGb * plan.ram.now) / 100).toFixed(1))} / ${dec(String(plan.memGb))} ${tr('Go', 'GB')}` : tr('mémoire', 'memory');
   const instances = (plan.cpu?.instances ?? []).map((inst) => ({
     ...inst,
     ram: plan.ram?.instances.find((r) => r.name === inst.name)?.now ?? null,
@@ -99,7 +103,7 @@ function ServerCard({ plan, compact, onOpen }: { plan: ServerPlan; compact: bool
         <span className="ko small">{plan.error}</span>
       ) : (
         <span className="server__gauges">
-          <MetricBlock label="CPU" metric={plan.cpu} sub={plan.cores ? `${plan.cores * plan.capacity} vCPU` : 'moyenne'} compact={compact} />
+          <MetricBlock label="CPU" metric={plan.cpu} sub={plan.cores ? `${plan.cores * plan.capacity} vCPU` : tr('moyenne', 'average')} compact={compact} />
           <MetricBlock label="RAM" metric={plan.ram} sub={ramUsed} compact={compact} />
         </span>
       )}
@@ -145,13 +149,19 @@ export function ServersBand({
     <section className="card">
       <header className="card__head">
         <h2>
-          Serveurs{' '}
-          {alerts > 0 && <span className="tag tag--ko">{alerts} en alerte</span>}{' '}
-          {warns > 0 && <span className="tag tag--warn">{warns} chargé(s)</span>}
+          {tr('Serveurs', 'Servers')}{' '}
+          {alerts > 0 && <span className="tag tag--ko">{tr(`${alerts} en alerte`, `${alerts} on alert`)}</span>}{' '}
+          {warns > 0 && <span className="tag tag--warn">{warns > 1 ? tr(`${warns} chargés`, `${warns} under load`) : tr(`${warns} chargé`, `${warns} under load`)}</span>}
         </h2>
         <div className="row-actions row-actions--tight">
           <span className="muted small">
-            Azure Monitor · {age === null ? 'lecture…' : age < 60 ? `mis à jour il y a ${age} s` : `mis à jour il y a ${Math.round(age / 60)} min`} · ~1 min de décalage
+            Azure Monitor ·{' '}
+            {age === null
+              ? tr('lecture…', 'loading…')
+              : age < 60
+                ? tr(`mis à jour il y a ${age} s`, `updated ${age} s ago`)
+                : tr(`mis à jour il y a ${Math.round(age / 60)} min`, `updated ${Math.round(age / 60)} min ago`)}{' '}
+            · {tr('~1 min de décalage', '~1 min delay')}
           </span>
           <span className="live">
             <span className="live__dot" />
@@ -163,7 +173,7 @@ export function ServersBand({
         </div>
       </header>
       {error && <p className="warn-inline">{error}</p>}
-      {!data && !error && <p className="empty">Lecture des métriques Azure (la première fois prend une vingtaine de secondes)…</p>}
+      {!data && !error && <p className="empty">{tr('Lecture des métriques Azure (la première fois prend une vingtaine de secondes)…', 'Loading Azure metrics (the first time takes about twenty seconds)…')}</p>}
       {data && (
         <>
           <div className="servers">
@@ -174,7 +184,8 @@ export function ServersBand({
           {prod.length > 0 && (
             <>
               <h3 className="servers__title">
-                Production · {prod.length} serveurs <span className="muted small">(un par brand, slot de pré-prod inclus)</span>
+                Production · {tr(`${prod.length} serveurs`, `${prod.length} servers`)}{' '}
+                <span className="muted small">{tr('(un par brand, slot de pré-prod inclus)', '(one per brand, Pre-prod slot included)')}</span>
               </h3>
               <div className="servers servers--compact">
                 {prod.map((plan) => (
@@ -189,8 +200,10 @@ export function ServersBand({
             </p>
           ))}
           <p className="muted small legend">
-            Un serveur = un plan App Service : ses apps se partagent CPU et RAM. Orange à {WARN} %, rouge à {ALERT} %.
-            Clic sur un serveur : historique et consommation par app.
+            {tr(
+              `Un serveur = un plan App Service : ses apps se partagent CPU et RAM. Orange à ${WARN} %, rouge à ${ALERT} %. Clic sur un serveur : historique et consommation par app.`,
+              `One server = one App Service plan: its apps share CPU and RAM. Orange at ${WARN}%, red at ${ALERT}%. Click a server for history and per-app usage.`,
+            )}
           </p>
         </>
       )}
@@ -222,19 +235,20 @@ function LineChart({ title, metric, range }: { title: string; metric: ServerMetr
   };
   const times = metric?.series ?? [];
   const label = (i: number) =>
-    times[i] ? new Date(times[i].t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+    times[i] ? new Date(times[i].t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '';
   return (
     <div className="chart">
       <div className="chart__head">
         <strong>{title}</strong>
-        <span style={{ color: tone(metric?.now ?? null) }}>{pct(metric?.now ?? null)} maintenant</span>
+        <span style={{ color: tone(metric?.now ?? null) }}>{pct(metric?.now ?? null)} {tr('maintenant', 'now')}</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H + 20}`} width="100%" role="img" aria-label={`${title} sur ${range}`}>
+      <svg viewBox={`0 0 ${W} ${H + 20}`} width="100%" role="img" aria-label={tr(`${title} sur ${range}`, `${title} over ${range}`)}>
         {[100, 50, 0].map((v) => (
           <g key={v}>
             <line x1={X0} y1={y(v)} x2={W} y2={y(v)} stroke="var(--border)" />
             <text x="0" y={y(v) + 4} fontSize="10" fill="var(--text-muted)">
-              {v} %
+              {v}
+              {tr(' %', '%')}
             </text>
           </g>
         ))}
@@ -267,10 +281,10 @@ function LineChart({ title, metric, range }: { title: string; metric: ServerMetr
         {instances.length !== 1 && (
           <span>
             <span className="chart__swatch chart__swatch--avg" />
-            moyenne
+            {tr('moyenne', 'average')}
           </span>
         )}
-        <span className="chart__thresholds">seuils {WARN} / {ALERT} %</span>
+        <span className="chart__thresholds">{tr(`seuils ${WARN} / ${ALERT} %`, `thresholds ${WARN} / ${ALERT}%`)}</span>
       </div>
     </div>
   );
@@ -317,20 +331,20 @@ export function ServerDialog({
 
   return (
     <Modal
-      title={`Serveur ${p.label}`}
+      title={tr(`Serveur ${p.label}`, `Server ${p.label}`)}
       onClose={onClose}
       wide
       footer={
         <button type="button" className="btn btn--primary" onClick={onClose}>
-          Fermer
+          {tr('Fermer', 'Close')}
         </button>
       }
     >
       <div className="group-toolbar">
         <p className="muted small" style={{ margin: 0, flex: 1 }}>
-          <span className="mono">{p.name}</span> · {p.resourceGroup} · {p.sku} · {p.capacity} instance(s)
-          {p.cores ? ` · ${p.cores} vCPU / ${String(p.memGb).replace('.', ',')} Go par instance` : ''} · {where} · {brands}{' '}
-          {lvl >= ALERT && <span className="tag tag--ko">en alerte</span>}
+          <span className="mono">{p.name}</span> · {p.resourceGroup} · {p.sku} · {p.capacity} {p.capacity > 1 ? 'instances' : 'instance'}
+          {p.cores ? tr(` · ${p.cores} vCPU / ${dec(String(p.memGb))} Go par instance`, ` · ${p.cores} vCPU / ${p.memGb} GB per instance`) : ''} · {where} · {brands}{' '}
+          {lvl >= ALERT && <span className="tag tag--ko">{tr('en alerte', 'on alert')}</span>}
         </p>
         <div className="segmented segmented--sm">
           {(['1h', '6h', '24h'] as const).map((r) => (
@@ -341,7 +355,7 @@ export function ServerDialog({
         </div>
       </div>
       <ErrorBox error={error} />
-      {!detail && !error && <p className="empty">Lecture des métriques…</p>}
+      {!detail && !error && <p className="empty">{tr('Lecture des métriques…', 'Loading metrics…')}</p>}
       {detail && (
         <>
           <div className="charts">
@@ -349,7 +363,7 @@ export function ServerDialog({
             <LineChart title="RAM" metric={detail.plan.ram} range={range} />
           </div>
           <h3 className="small" style={{ margin: 0 }}>
-            Apps sur ce serveur <span className="muted">· triées par mémoire · 5 dernières minutes</span>
+            {tr('Apps sur ce serveur', 'Apps on this server')} <span className="muted">{tr('· triées par mémoire · 5 dernières minutes', '· sorted by memory · last 5 minutes')}</span>
           </h3>
           <div className="table-wrap">
             <table className="table table--dense">
@@ -357,9 +371,9 @@ export function ServerDialog({
                 <tr>
                   <th>App</th>
                   <th>Web App</th>
-                  <th style={{ width: '28%' }}>Mémoire</th>
+                  <th style={{ width: '28%' }}>{tr('Mémoire', 'Memory')}</th>
                   <th className="num">CPU</th>
-                  <th className="num">Req./min</th>
+                  <th className="num">{tr('Req./min', 'Req/min')}</th>
                   <th className="num">5xx</th>
                   <th />
                 </tr>
@@ -367,7 +381,7 @@ export function ServerDialog({
               <tbody>
                 {detail.apps.map((a) => (
                   <tr key={a.app}>
-                    <td className="small">{a.label ?? <span className="muted">hors config</span>}</td>
+                    <td className="small">{a.label ?? <span className="muted">{tr('hors config', 'not in config')}</span>}</td>
                     <td className="mono small muted">{a.app}</td>
                     <td>
                       <span className="membar">
@@ -377,8 +391,8 @@ export function ServerDialog({
                         <span className="membar__value">{formatBytes(a.memBytes)}</span>
                       </span>
                     </td>
-                    <td className="num small" title={a.cpuSeconds !== null ? `${a.cpuSeconds.toFixed(1)} s CPU sur 5 min` : undefined}>
-                      {a.cpuPct !== null ? `${a.cpuPct.toFixed(1).replace('.', ',')} %` : a.error ? '—' : '?'}
+                    <td className="num small" title={a.cpuSeconds !== null ? tr(`${a.cpuSeconds.toFixed(1)} s CPU sur 5 min`, `${a.cpuSeconds.toFixed(1)} s CPU over 5 min`) : undefined}>
+                      {a.cpuPct !== null ? `${dec(a.cpuPct.toFixed(1))}${tr(' %', '%')}` : a.error ? '—' : '?'}
                     </td>
                     <td className="num small">{a.requestsPerMin !== null ? Math.round(a.requestsPerMin) : '—'}</td>
                     <td className={`num small ${a.http5xx ? 'ko' : 'muted'}`}>{a.http5xx ?? '—'}</td>
@@ -395,7 +409,10 @@ export function ServerDialog({
             </table>
           </div>
           <p className="muted small">
-            CPU d'une app = sa part du CPU total du serveur (temps CPU sur 5 min). Source : Azure Monitor.
+            {tr(
+              "CPU d'une app = sa part du CPU total du serveur (temps CPU sur 5 min). Source : Azure Monitor.",
+              "An app's CPU = its share of the server's total CPU (CPU time over 5 min). Source: Azure Monitor.",
+            )}
           </p>
         </>
       )}

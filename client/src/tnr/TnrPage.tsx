@@ -6,21 +6,22 @@ import { FailuresDialog } from './FailuresDialog';
 import { REASON, RESULT, duration } from './format';
 import { RelaunchDialog } from './RelaunchDialog';
 import type { HistoryItem, PipelineCard, RelaunchResult, RunView, TestsSummary, TnrOverview } from './types';
+import { locale, tr } from '../i18n';
 
 const AUTO_REFRESH_MS = 120_000;
 
 /** "mardi 1 décembre · 03:00" */
 function bigDate(iso: string): string {
   const d = new Date(iso);
-  return `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+  return `${d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })} · ${d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 const shortDate = (iso: string) =>
-  `${new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} ${new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+  `${new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })} ${new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}`;
 
-const hour = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const hour = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
-const percent = (rate: number | null) => (rate === null ? '—' : `${(rate * 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`);
+const percent = (rate: number | null) => (rate === null ? '—' : `${(rate * 100).toLocaleString(locale(), { maximumFractionDigits: 2 })}${tr(' %', '%')}`);
 
 export function TnrPage() {
   const [data, setData] = useState<TnrOverview | null>(null);
@@ -52,22 +53,24 @@ export function TnrPage() {
     <main className="main">
       <section className="card tnr-head">
         <div>
-          <h2>Tests de non-régression</h2>
+          <h2>{tr('Tests de non-régression', 'Regression tests')}</h2>
           <p className="muted small">
-            Dernier run des pipelines Playwright dans Azure DevOps.
-            {data?.canRelaunch ? ' « Relancer » lance un nouveau run dans Azure, après confirmation.' : ' Lecture seule.'}
-            {data && ` Lu ${relative(data.generatedAt)}.`}
+            {tr('Dernier run des pipelines Playwright dans Azure DevOps.', 'Latest run of the Playwright pipelines in Azure DevOps.')}
+            {data?.canRelaunch
+              ? tr(' « Relancer » lance un nouveau run dans Azure, après confirmation.', ' “Re-run” starts a new run in Azure, after confirmation.')
+              : tr(' Lecture seule.', ' Read-only.')}
+            {data && tr(` Lu ${relative(data.generatedAt)}.`, ` Loaded ${relative(data.generatedAt)}.`)}
           </p>
         </div>
         <button type="button" className="btn btn--ghost btn--sm" onClick={() => void load(true)} disabled={loading}>
-          {loading ? 'Lecture…' : 'Actualiser'}
+          {loading ? tr('Lecture…', 'Loading…') : tr('Actualiser', 'Refresh')}
         </button>
       </section>
       {error && <div className="banner banner--error">{error}</div>}
       {launched && (
         <div className="banner banner--info tnr-launched" role="status">
           <span>
-            {launched.label} relancé : run{' '}
+            {tr(`${launched.label} relancé : run`, `${launched.label} re-run: run`)}{' '}
             {launched.webUrl ? (
               <a href={safeHref(launched.webUrl)} target="_blank" rel="noreferrer">
                 #{launched.buildNumber} ↗
@@ -75,14 +78,15 @@ export function TnrPage() {
             ) : (
               `#${launched.buildNumber}`
             )}{' '}
-            en file d’attente{launched.branch ? ` sur ${launched.branch}` : ''}.
+            {tr('en file d’attente', 'queued')}
+            {launched.branch ? tr(` sur ${launched.branch}`, ` on ${launched.branch}`) : ''}.
           </span>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setLaunched(null)} aria-label="Masquer">
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setLaunched(null)} aria-label={tr('Masquer', 'Hide')}>
             ✕
           </button>
         </div>
       )}
-      {!data && !error && <p className="empty">Lecture des pipelines…</p>}
+      {!data && !error && <p className="empty">{tr('Lecture des pipelines…', 'Loading pipelines…')}</p>}
       {data?.pipelines.map((p) => (
         <Card key={p.name} card={p} onErrors={(id) => setOpen({ id, label: p.label })} onRelaunch={data.canRelaunch ? () => setRelaunching(p) : null} />
       ))}
@@ -105,7 +109,7 @@ export function TnrPage() {
 
 function Card({ card, onErrors, onRelaunch }: { card: PipelineCard; onErrors: (buildId: number) => void; onRelaunch: (() => void) | null }) {
   const last = card.last;
-  const result = RESULT[last?.result ?? 'none'];
+  const result = RESULT()[last?.result ?? 'none'];
   const failedTests = last?.tests?.failed ?? 0;
   const hasErrors = !!last && (last.result !== 'succeeded' || failedTests > 0);
   return (
@@ -127,7 +131,9 @@ function Card({ card, onErrors, onRelaunch }: { card: PipelineCard; onErrors: (b
         </p>
         {card.error && <p className="banner banner--error small">{card.error}</p>}
         {card.schedule.missed && card.schedule.lastSlotAt && (
-          <p className="tnr-alert">⚠ Run planifié de {hour(card.schedule.lastSlotAt)} non lancé</p>
+          <p className="tnr-alert">
+            ⚠ {tr(`Run planifié de ${hour(card.schedule.lastSlotAt)} non lancé`, `Scheduled run at ${hour(card.schedule.lastSlotAt)} not started`)}
+          </p>
         )}
         {card.running && (
           <p className="tnr-running small">
@@ -135,32 +141,35 @@ function Card({ card, onErrors, onRelaunch }: { card: PipelineCard; onErrors: (b
             <a href={safeHref(card.running.webUrl)} target="_blank" rel="noreferrer">
               #{card.running.buildNumber}
             </a>{' '}
-            {card.running.startedAt ? `en cours depuis ${relative(card.running.startedAt).replace('il y a ', '')}` : 'en file d’attente'}
+            {card.running.startedAt
+              ? tr(`en cours depuis ${relative(card.running.startedAt).replace('il y a ', '')}`, `running for ${relative(card.running.startedAt).replace(/ ago$/, '')}`)
+              : tr('en file d’attente', 'queued')}
           </p>
         )}
-        {last ? <When run={last} stale={card.schedule.missed} /> : !card.error && <p className="empty">Aucun run terminé.</p>}
+        {last ? <When run={last} stale={card.schedule.missed} /> : !card.error && <p className="empty">{tr('Aucun run terminé.', 'No finished run.')}</p>}
         {(last || (onRelaunch && card.definitionId)) && (
           <div className="row-actions tnr-card__actions">
             {last && hasErrors && (
               <button type="button" className="btn btn--sm" onClick={() => onErrors(last.id)}>
-                Voir les erreurs{failedTests ? ` (${failedTests})` : ''}
+                {tr('Voir les erreurs', 'View errors')}
+                {failedTests ? ` (${failedTests})` : ''}
               </button>
             )}
             {onRelaunch && card.definitionId && !card.running && (
               <button type="button" className="btn btn--ghost btn--sm" onClick={onRelaunch}>
-                Relancer
+                {tr('Relancer', 'Re-run')}
               </button>
             )}
             {last && (
               <a className="btn btn--ghost btn--sm" href={safeHref(last.testsUrl ?? last.webUrl)} target="_blank" rel="noreferrer">
-                Ouvrir dans Azure ↗
+                {tr('Ouvrir dans Azure', 'Open in Azure')} ↗
               </a>
             )}
           </div>
         )}
       </div>
       <div className="tnr-card__data">
-        {last?.tests ? <Stats tests={last.tests} /> : last && <p className="muted small">Aucun résultat de test publié pour ce run.</p>}
+        {last?.tests ? <Stats tests={last.tests} /> : last && <p className="muted small">{tr('Aucun résultat de test publié pour ce run.', 'No test results published for this run.')}</p>}
         {last?.tests && last.tests.jobs.length > 1 && <Jobs tests={last.tests} />}
         {card.history.length > 0 && <History items={card.history} />}
         {last && <Failing card={card} />}
@@ -178,14 +187,14 @@ function When({ run, stale }: { run: RunView; stale: boolean }) {
         {bigDate(started)}
       </time>
       <span className="muted small">
-        {run.finishedAt ? `terminé ${relative(run.finishedAt)}` : 'non terminé'} · pipeline {duration(buildMs)}
+        {run.finishedAt ? tr(`terminé ${relative(run.finishedAt)}`, `finished ${relative(run.finishedAt)}`) : tr('non terminé', 'not finished')} · pipeline {duration(buildMs)}
       </span>
       <span className="small tnr-when__commit">
-        <span className="mono">#{run.buildNumber}</span> · {REASON[run.reason] ?? run.reason} · <span className="mono">{run.branch}</span>
+        <span className="mono">#{run.buildNumber}</span> · {REASON()[run.reason] ?? run.reason} · <span className="mono">{run.branch}</span>
         {run.commit && (
           <>
             {' '}
-            · <span title={run.commit.sha}>« {run.commit.message || run.commit.sha.slice(0, 8)} »</span>
+            · <span title={run.commit.sha}>{tr('« ', '“')}{run.commit.message || run.commit.sha.slice(0, 8)}{tr(' »', '”')}</span>
             {run.commit.author && <span className="muted"> {run.commit.author}</span>}
           </>
         )}
@@ -207,28 +216,28 @@ function Stats({ tests }: { tests: TestsSummary }) {
         <ul className="tnr-legend small">
           <li>
             <span className="tnr-legend__n">{tests.passed}</span>
-            <span className="tnr-swatch tnr-swatch--passed" aria-hidden /> Réussis
+            <span className="tnr-swatch tnr-swatch--passed" aria-hidden /> {tr('Réussis', 'Passed')}
           </li>
           <li>
             <span className="tnr-legend__n">{tests.failed}</span>
-            <span className="tnr-swatch tnr-swatch--failed" aria-hidden /> En échec
+            <span className="tnr-swatch tnr-swatch--failed" aria-hidden /> {tr('En échec', 'Failed')}
           </li>
           <li>
             <span className="tnr-legend__n">{tests.others}</span>
-            <span className="tnr-swatch tnr-swatch--others" aria-hidden /> Autres
+            <span className="tnr-swatch tnr-swatch--others" aria-hidden /> {tr('Autres', 'Other')}
           </li>
         </ul>
       </div>
       <div className="tnr-stat">
         <span className="tnr-stat__value">{percent(tests.passRate)}</span>
-        <span className="tnr-stat__label">réussite</span>
+        <span className="tnr-stat__label">{tr('réussite', 'pass rate')}</span>
       </div>
-      <div className="tnr-stat" title="Du début du premier job de tests à la fin du dernier">
+      <div className="tnr-stat" title={tr('Du début du premier job de tests à la fin du dernier', 'From the start of the first test job to the end of the last one')}>
         <span className="tnr-stat__value">{duration(tests.durationMs)}</span>
-        <span className="tnr-stat__label">durée des tests</span>
+        <span className="tnr-stat__label">{tr('durée des tests', 'test duration')}</span>
         {delta !== null && Math.abs(delta) >= 1000 && (
           <span className={`small tnr-delta tnr-delta--${delta < 0 ? 'faster' : 'slower'}`}>
-            {delta < 0 ? '↓' : '↑'} {duration(Math.abs(delta))} vs précédent
+            {delta < 0 ? '↓' : '↑'} {duration(Math.abs(delta))} {tr('vs précédent', 'vs previous')}
           </span>
         )}
       </div>
@@ -248,7 +257,7 @@ function Donut({ tests }: { tests: TestsSummary }) {
   const gap = parts.length > 1 ? 2 : 0;
   let offset = 0;
   return (
-    <svg className="tnr-ring" viewBox="0 0 64 64" role="img" aria-label={`${tests.passed} réussis, ${tests.failed} en échec, ${tests.others} autres`}>
+    <svg className="tnr-ring" viewBox="0 0 64 64" role="img" aria-label={tr(`${tests.passed} réussis, ${tests.failed} en échec, ${tests.others} autres`, `${tests.passed} passed, ${tests.failed} failed, ${tests.others} other`)}>
       <circle cx="32" cy="32" r={r} className="tnr-ring__track" />
       {tests.total > 0 &&
         parts.map((p) => {
@@ -277,9 +286,9 @@ function Jobs({ tests }: { tests: TestsSummary }) {
       <thead>
         <tr>
           <th>Job</th>
-          <th className="num">Réussis</th>
-          <th className="num">En échec</th>
-          <th className="num">Autres</th>
+          <th className="num">{tr('Réussis', 'Passed')}</th>
+          <th className="num">{tr('En échec', 'Failed')}</th>
+          <th className="num">{tr('Autres', 'Other')}</th>
         </tr>
       </thead>
       <tbody>
@@ -307,11 +316,11 @@ function Jobs({ tests }: { tests: TestsSummary }) {
 function History({ items }: { items: HistoryItem[] }) {
   return (
     <div className="tnr-history">
-      <span className="muted small">{items.length} derniers runs</span>
+      <span className="muted small">{tr(`${items.length} derniers runs`, `last ${items.length} runs`)}</span>
       <ol className="tnr-history__list">
         {[...items].reverse().map((h) => {
-          const r = RESULT[h.result];
-          const tests = h.tests ? ` · ${h.tests.failed} échec(s) sur ${h.tests.total}` : '';
+          const r = RESULT()[h.result];
+          const tests = h.tests ? tr(` · ${h.tests.failed} échec(s) sur ${h.tests.total}`, ` · ${h.tests.failed} failed out of ${h.tests.total}`) : '';
           return (
             <li key={h.id}>
               <a
@@ -320,30 +329,34 @@ function History({ items }: { items: HistoryItem[] }) {
                 target="_blank"
                 rel="noreferrer"
                 title={`#${h.buildNumber} · ${r.label}${tests}${h.finishedAt ? ` · ${shortDate(h.finishedAt)}` : ''}`}
-                aria-label={`Run ${h.buildNumber} : ${r.label}${tests}`}
+                aria-label={tr(`Run ${h.buildNumber} : ${r.label}${tests}`, `Run ${h.buildNumber}: ${r.label}${tests}`)}
               />
             </li>
           );
         })}
       </ol>
-      <span className="muted small">→ plus récent</span>
+      <span className="muted small">→ {tr('plus récent', 'most recent')}</span>
     </div>
   );
 }
 
 function Failing({ card }: { card: PipelineCard }) {
   const { tests, days, builds } = card.failing;
-  if (!tests.length) return <p className="muted small">Aucun test en échec sur {days} jours.</p>;
+  if (!tests.length) return <p className="muted small">{tr(`Aucun test en échec sur ${days} jours.`, `No failed tests over ${days} days.`)}</p>;
   return (
     <details className="tnr-failing">
       <summary className="small">
-        <strong>{tests.length}</strong> test{tests.length > 1 ? 's' : ''} en échec distinct{tests.length > 1 ? 's' : ''} sur {days} jours ({builds} run{builds > 1 ? 's' : ''} touché{builds > 1 ? 's' : ''})
+        <strong>{tests.length}</strong>{' '}
+        {tr(
+          `test${tests.length > 1 ? 's' : ''} en échec distinct${tests.length > 1 ? 's' : ''} sur ${days} jours (${builds} run${builds > 1 ? 's' : ''} touché${builds > 1 ? 's' : ''})`,
+          `distinct failed test${tests.length > 1 ? 's' : ''} over ${days} days (${builds} run${builds > 1 ? 's' : ''} affected)`,
+        )}
       </summary>
       <table className="table table--dense">
         <thead>
           <tr>
             <th>Test</th>
-            <th className="num">Échecs</th>
+            <th className="num">{tr('Échecs', 'Failures')}</th>
           </tr>
         </thead>
         <tbody>
@@ -352,7 +365,7 @@ function Failing({ card }: { card: PipelineCard }) {
               <td className="tnr-wrap" title={t.name}>
                 {t.title}
                 <span className="muted small tnr-failing__meta">
-                  {t.jobs.join(', ')} · dernier échec {shortDate(t.lastFailedAt)}
+                  {t.jobs.join(', ')} · {tr('dernier échec', 'last failure')} {shortDate(t.lastFailedAt)}
                   {t.lastBuildNumber && ` (#${t.lastBuildNumber})`}
                 </span>
               </td>
