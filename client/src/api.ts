@@ -48,6 +48,8 @@ async function json<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
 
 export const api = {
   status: () => json<ServerStatus>('/api/status'),
+  /** Demo : repart d'un etat neuf (nouvelle session). */
+  demoReset: () => json<{ ok: boolean }>('/api/demo/reset', { method: 'POST', body: '{}' }),
 
   catalog: (refresh = false) => json<Catalog>(`/api/catalog${refresh ? '?refresh=1' : ''}`),
 

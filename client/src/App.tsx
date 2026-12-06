@@ -210,7 +210,19 @@ export default function App() {
     <div className="app">
       {status?.demo && (
         <p className="demo-strip" role="note">
-          <strong>Démo</strong> : données fictives, aucune action réelle.
+          <strong>Démo</strong> : données fictives, aucune action réelle. Vos actions ne sont visibles que par vous.{' '}
+          <button
+            type="button"
+            className="demo-strip__reset"
+            onClick={() => {
+              api
+                .demoReset()
+                .catch(() => undefined)
+                .finally(() => window.location.reload());
+            }}
+          >
+            Réinitialiser ma démo
+          </button>
         </p>
       )}
       <header className="topbar">
