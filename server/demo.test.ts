@@ -38,6 +38,15 @@ after(() => {
   server.close();
 });
 
+/** Attend une condition (taches simulees : redemarrage, livraison). */
+async function until(check: () => Promise<boolean>, timeoutMs = 60_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error('delai depasse');
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+}
+
 async function call(method: string, path: string, body?: unknown) {
   const res = await realFetch(`${base}${path}`, {
     method,
@@ -78,16 +87,27 @@ describe('mode demo', () => {
     await call('POST', '/api/ping-all', { target: 'prod' });
 
     const open = await call('POST', '/api/open-private', { urls: [brand.url] });
+    assert.equal(open.status, 200);
     assert.equal(open.json.ok, false);
-    assert.match(open.json.reason, /démo/);
+    assert.match(open.json.reason, /^Démo/);
 
-    await call('GET', '/api/config/overview?refresh=1');
+    const overviewCfg = await call('GET', '/api/config/overview?refresh=1');
+    assert.equal(overviewCfg.status, 200);
     await call('GET', '/api/config/release-options?env=Dev');
+    // Suppression d'un groupe : passe par la sauvegarde et le journal d'audit, simules en demo.
+    const legacy = overviewCfg.json.groups.find((g: { name: string; usedBy: unknown[] }) => !g.usedBy.length);
+    const plan = await call('POST', '/api/config/plan', { intent: { op: 'deleteGroup', groupId: legacy.id } });
+    assert.equal(plan.status, 200, JSON.stringify(plan.json));
+    const applied = await call('POST', '/api/config/apply', { plan: plan.json });
+    assert.equal(applied.status, 200, JSON.stringify(applied.json));
 
     await call('GET', '/api/health/targets');
     await call('POST', '/api/health/check', {});
     await call('GET', `/api/health/logs?env=dev&brand=${brand.key}`);
     await call('GET', '/api/health/servers?refresh=1');
+    const restart = await call('POST', '/api/health/restart', { targets: [{ env: 'dev', brandKey: brand.key }] });
+    assert.equal(restart.status, 200, JSON.stringify(restart.json));
+    await until(async () => (await call('GET', '/api/health/job')).json.state !== 'running');
 
     const overview = await call('GET', '/api/tnr/overview?refresh=1');
     const card = overview.json.pipelines.find((p: any) => p.last);
@@ -97,24 +117,31 @@ describe('mode demo', () => {
     await call('POST', `/api/tnr/pipelines/${card.label}/run`, { confirm: card.label });
 
     for (const path of ['status', 'scope', 'summary', 'issues', 'top', 'trend', 'events', 'alerts', 'masks']) await call('GET', `/api/snyk/${path}`);
-    await call('POST', '/api/snyk/refresh', {});
-    await call('POST', '/api/snyk/alerts/test', {});
-    assert.equal((await call('POST', '/api/snyk/collect', {})).status, 404);
+    for (const path of ['refresh', 'alerts/test', 'collect', 'webhook']) {
+      const res = await call('POST', `/api/snyk/${path}`, {});
+      assert.equal(res.status, 403, path);
+      assert.match(res.json.error, /^Démo/);
+    }
 
-    const run = await call('POST', '/api/deploy', { version: '0.0.0-inexistante' });
-    assert.ok(run.status < 500);
-    await call('POST', '/api/deploy/abort', {});
+    // Livraison complete : declenchement, suivi et health check simules, etat en memoire.
+    const catalog = await call('GET', '/api/catalog');
+    const run = await call('POST', '/api/deploy', { version: catalog.json.defaultVersion, brandKeys: [brand.key] });
+    assert.equal(run.status, 200, JSON.stringify(run.json));
+    await until(async () => (await call('GET', '/api/run')).json.state === 'finished');
 
     assert.deepEqual(blockedCalls(), []);
   });
 
-  it('refuse fetch, http et child_process, y compris via un import nomme', async () => {
+  it('refuse fetch, http, child_process et les ecritures disque, y compris via un import nomme', async () => {
     await assert.rejects(globalThis.fetch('https://example.com/'), DemoBlockedError);
     const https = await import('node:https');
     assert.throws(() => https.request('https://example.com/'), DemoBlockedError);
     const { execFile, spawn } = await import('node:child_process');
     assert.throws(() => execFile('az', ['account', 'show']), DemoBlockedError);
     assert.throws(() => spawn('ls'), DemoBlockedError);
-    assert.ok(blockedCalls().length >= 4);
+    const fs = await import('node:fs');
+    assert.throws(() => fs.writeFileSync('demo-interdit.txt', 'x'), DemoBlockedError);
+    await assert.rejects(fs.promises.mkdir('demo-interdit'), DemoBlockedError);
+    assert.ok(blockedCalls().length >= 6);
   });
 });
