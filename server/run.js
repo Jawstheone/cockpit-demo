@@ -45,6 +45,8 @@ const STATE_FILE = path.join(ROOT, '.run-state.json');
 let saveTimer = null;
 
 function save({ immediate = false } = {}) {
+  // Demo : la livraison reste en memoire, rien n'est ecrit sur le disque.
+  if (config.demo) return;
   clearTimeout(saveTimer);
   const write = () => {
     try {
@@ -59,6 +61,7 @@ function save({ immediate = false } = {}) {
 }
 
 function restore() {
+  if (config.demo) return null;
   try {
     if (!fs.existsSync(STATE_FILE)) return null;
     const saved = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));

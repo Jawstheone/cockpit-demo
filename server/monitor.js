@@ -205,6 +205,8 @@ export async function getLogs(envKey, brandKey) {
 let job = null;
 
 function audit(details) {
+  // Demo : rien n'est ecrit sur le disque de l'instance publique.
+  if (config.demo) return;
   try {
     const line = { at: new Date().toISOString(), user: os.userInfo().username, mock: config.mock, action: 'restart', ...details };
     fs.appendFileSync(AUDIT_FILE, `${JSON.stringify(line)}\n`, 'utf8');

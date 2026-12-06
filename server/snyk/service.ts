@@ -131,7 +131,8 @@ export class SnykService {
   constructor(options: { rawSettings: unknown; env: SnykServiceEnv; root: string; logger?: Logger; client?: SnykClient; localUrl?: string }) {
     this.settings = parseSnykSettings(options.rawSettings);
     this.#env = options.env;
-    this.#dbFile = path.resolve(options.root, options.env.SNYK_DB_PATH?.trim() || this.settings.dbPath);
+    const dbPath = options.env.SNYK_DB_PATH?.trim() || this.settings.dbPath;
+    this.#dbFile = dbPath === ':memory:' ? dbPath : path.resolve(options.root, dbPath);
     this.#localUrl = options.localUrl ?? 'http://localhost:5174';
     this.#logger = options.logger ?? console;
     this.#client = options.client ?? null;

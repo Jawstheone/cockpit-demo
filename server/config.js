@@ -208,6 +208,8 @@ function buildConfig() {
     pat: process.env.AZDO_PAT ?? '',
   };
   config.demo = DEMO;
+  // Demo : base Snyk en memoire, jamais de fichier sur le disque de l'instance.
+  if (DEMO) config.snyk.dbPath = ':memory:';
   config.mock = DEMO || process.env.MOCK === '1' || process.env.MOCK === 'true';
   config.port = Number(process.env.PORT ?? 5174);
 

@@ -699,6 +699,8 @@ function fingerprint(plan) {
 }
 
 function audit(action, details) {
+  // Demo : rien n'est ecrit sur le disque de l'instance publique.
+  if (config.demo) return;
   try {
     const line = { at: new Date().toISOString(), user: os.userInfo().username, mock: config.mock, action, ...details };
     fs.appendFileSync(AUDIT_FILE, `${JSON.stringify(line)}\n`, 'utf8');
@@ -708,6 +710,8 @@ function audit(action, details) {
 }
 
 function backup(name, content) {
+  // Demo : la sauvegarde est simulee (aucun fichier), son nom reste affiche.
+  if (config.demo) return `backups/${name}-demo.json (simulé)`;
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const file = path.join(BACKUP_DIR, `${name}-${stamp}.json`);
