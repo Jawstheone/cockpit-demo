@@ -75,6 +75,14 @@ For development (Vite with hot reload, simulated data):
 npm run dev:mock    # http://localhost:5173
 ```
 
+With Docker (the image always runs in demo mode):
+
+```bash
+docker compose up -d --build   # http://127.0.0.1:5174
+```
+
+To host it behind HTTPS, see [docs/DEPLOY.md](docs/DEPLOY.md) (in French).
+
 Other commands:
 
 ```bash

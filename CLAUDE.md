@@ -34,6 +34,7 @@ npm run build       # typecheck + vite build -> dist/
 npm run dev:mock    # serveur en MOCK=1 + Vite (http://localhost:5173)
 MOCK=1 npm start    # serveur seul, sert dist/ (port 5174 par défaut)
 npm run start:demo  # idem en DEMO=1 : mock forcé, variables sensibles ignorées, réseau et processus bloqués
+docker compose up -d --build  # image de démo durcie (voir docs/DEPLOY.md)
 ```
 
 ## Architecture

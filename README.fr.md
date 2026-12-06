@@ -75,6 +75,14 @@ Pour développer (Vite avec rechargement à chaud, données simulées) :
 npm run dev:mock    # http://localhost:5173
 ```
 
+Avec Docker (l'image tourne toujours en mode démo) :
+
+```bash
+docker compose up -d --build   # http://127.0.0.1:5174
+```
+
+Pour l'héberger derrière HTTPS, voir [docs/DEPLOY.md](docs/DEPLOY.md).
+
 Autres commandes :
 
 ```bash

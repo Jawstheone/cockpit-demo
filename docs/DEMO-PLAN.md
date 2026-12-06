@@ -70,11 +70,14 @@ Routes et modules qui agissent ou écrivent aujourd'hui, même en mock :
 
 ## Phase 6 : hébergement sur le VPS
 
-Le VPS de l'auteur est inconnu à ce stade : lui demander l'OS, le reverse proxy en place (nginx, Caddy, Traefik), s'il utilise Docker, et le domaine ou sous-domaine visé.
-- [ ] Choisir entre un `Dockerfile` multi-étapes (build Vite, puis image `node:22-alpine` qui sert `dist/` en `DEMO=1`) et un service `systemd`.
-- [ ] Ajouter un healthcheck (`GET /api/status`) et des logs sur stdout uniquement.
-- [ ] Mettre en place le HTTPS via le reverse proxy existant, avec `TRUST_PROXY=1`.
-- [ ] Optionnel : une CI GitHub Actions qui exécute tests, typecheck et build sur chaque push.
+Préparé dans le dépôt, indépendamment du VPS (voir [DEPLOY.md](DEPLOY.md)) :
+- [x] `Dockerfile` en deux étapes (`node:22.23-bookworm-slim`, utilisateur `node`, `DEMO=1` imposé) et `compose.yaml` durci : lecture seule, aucune capability, 512 Mo, port publié sur `127.0.0.1` seulement. Testé en local : healthy, CSP vérifiée dans le navigateur.
+- [x] Alternative `systemd` : `deploy/cockpit.service`, avec `HOST=127.0.0.1` et durcissement.
+- [x] Healthcheck `GET /api/status`, logs sur stdout uniquement, arrêt propre sur `SIGTERM`.
+- [x] En-têtes de sécurité côté serveur : CSP `'self'`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`. Cache long pour `dist/assets`, `no-cache` pour `index.html`.
+- [x] Exemples de reverse proxy avec HTTPS et `TRUST_PROXY=1` : `deploy/Caddyfile` et `deploy/nginx.conf`.
+- [x] CI GitHub Actions (`.github/workflows/ci.yml`) : tests et build (typecheck inclus), plus le build de l'image.
+- [ ] Côté auteur : choisir le sous-domaine, créer l'enregistrement DNS, installer sur le VPS et remplacer « lien à venir » dans les README.
 
 ---
 
