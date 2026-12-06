@@ -10,7 +10,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { constants, DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type { IssueEvent, KnownIssue } from './diff.ts';
 import type { IssueKind, IssueState, NormalizedIssue, NormalizedProject, ProjectKind } from './normalize.ts';
 import type { ProjectCategory } from './settings.ts';
@@ -290,6 +290,29 @@ export class SnykStore {
 
   close(): void {
     this.#db.close();
+  }
+
+  /**
+   * Enregistre les ecritures faites par `fn` sous forme de changeset SQLite (extension session), pour
+   * les rejouer d'un coup sur une autre base : la demo remplit ainsi chaque base de visiteur sans
+   * refaire les 91 collectes. https://nodejs.org/api/sqlite.html#databasecreatesessionoptions
+   */
+  captureChangeset(fn: () => void): Uint8Array {
+    const session = this.#db.createSession();
+    try {
+      fn();
+      return session.changeset();
+    } finally {
+      session.close();
+    }
+  }
+
+  /** Rejoue un changeset de captureChangeset, en une transaction. Erreur au moindre conflit. */
+  applyChangeset(changeset: Uint8Array): void {
+    this.#transaction(() => {
+      const applied = this.#db.applyChangeset(changeset, { onConflict: () => constants.SQLITE_CHANGESET_ABORT });
+      if (!applied) throw new Error('Changeset SQLite non applique');
+    });
   }
 
   #transaction<T>(fn: () => T): T {
