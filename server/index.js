@@ -9,6 +9,7 @@ import { pingOnce, healthUrl } from './health.js';
 import { checkUrl, checkUrls } from './url-guard.js';
 import { createLimiters, trustProxySetting } from './rate-limit.js';
 import { publicError } from './public-error.js';
+import { securityHeaders, staticCacheHeaders } from './security-headers.js';
 import {
   getOverview,
   getKeyMatrix,
@@ -44,6 +45,8 @@ const app = express();
 app.disable('x-powered-by');
 // Appli hebergee derriere un proxy : TRUST_PROXY=1 pour lire l'IP du client (limites de debit).
 app.set('trust proxy', trustProxySetting(process.env.TRUST_PROXY));
+// CSP et en-tetes de securite sur toutes les reponses (server/security-headers.js).
+app.use(securityHeaders());
 // Limites de debit par IP, avant toute route (API et fichiers statiques).
 const limiters = createLimiters();
 app.use(limiters.all);
@@ -395,16 +398,17 @@ app.post('/api/cache/clear', (req, res) => {
 
 const dist = path.join(ROOT, 'dist');
 if (fs.existsSync(dist)) {
-  app.use(express.static(dist));
-  app.get(/^(?!\/api).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
+  app.use(express.static(dist, { setHeaders: staticCacheHeaders }));
+  app.get(/^(?!\/api).*/, (req, res) => res.sendFile(path.join(dist, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } }));
 }
 
 /* -------------------------------- Demarrage ------------------------------ */
 
-export const server = app.listen(config.port, () => {
+// HOST : adresse d'ecoute (ex. 127.0.0.1 derriere un reverse proxy sur la meme machine). Par defaut, toutes.
+export const server = app.listen(config.port, config.host, () => {
   const issues = configIssues();
   console.log('');
-  console.log(`  Cockpit — serveur sur http://localhost:${config.port}`);
+  console.log(`  Cockpit — serveur sur http://${config.host ?? 'localhost'}:${config.port}`);
   if (config.demo) console.log('  MODE DEMO : donnees fictives, aucun appel externe (verrouille).');
   else if (config.mock) console.log('  MODE MOCK : aucune requete vers Azure DevOps.');
   else console.log(`  Azure DevOps : ${config.azure.org} / ${config.azure.project}`);
@@ -417,3 +421,13 @@ export const server = app.listen(config.port, () => {
   console.log('');
   if (!config.mock) snyk().start();
 });
+
+/* Arret propre (docker stop, systemctl stop) : ferme les connexions ouvertes, dont les flux SSE. */
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.once(signal, () => {
+    console.log(`  ${signal} recu : arret du serveur.`);
+    server.close(() => process.exit(0));
+    server.closeAllConnections();
+    setTimeout(() => process.exit(0), 5000).unref();
+  });
+}

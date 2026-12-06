@@ -212,6 +212,7 @@ function buildConfig() {
   if (DEMO) config.snyk.dbPath = ':memory:';
   config.mock = DEMO || process.env.MOCK === '1' || process.env.MOCK === 'true';
   config.port = Number(process.env.PORT ?? 5174);
+  config.host = process.env.HOST?.trim() || undefined;
 
   config.brands = (parsed.brands ?? []).map((brand) => ({
     ...brand,

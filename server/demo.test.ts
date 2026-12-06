@@ -80,6 +80,15 @@ describe('mode demo', () => {
     }
   });
 
+  it('pose les en-tetes de securite, sans cookie Secure en HTTP', async () => {
+    const plain = await realFetch(`${base}/api/status`);
+    assert.match(plain.headers.get('content-security-policy') ?? '', /default-src 'self'.*frame-ancestors 'none'/);
+    assert.equal(plain.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(plain.headers.get('x-frame-options'), 'DENY');
+    assert.equal(plain.headers.get('x-powered-by'), null);
+    assert.doesNotMatch(plain.headers.get('set-cookie') ?? '', /Secure/);
+  });
+
   it('parcourt toute l\'API sans aucun appel externe', async () => {
     const status = await call('GET', '/api/status');
     assert.equal(status.json.demo, true);
