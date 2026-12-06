@@ -60,12 +60,13 @@ Routes et modules qui agissent ou écrivent aujourd'hui, même en mock :
 - [x] **Health** : chaque marque a une URL de production (`config/brands.example.json`). La colonne Production montre maintenant Brand 4 « Migré » et la redirection de Brand 2. Le site en panne (Brand 5) et le 503 (Brand 2, staging origin) sont conservés.
 - [x] **Configuration** : `server/demo.test.ts` déroule tout le parcours en mémoire : modification, ajout par marque, duplication, suppression, édition d'un groupe et découpage de Production.
 
-## Phase 5 : vitrine
+## Phase 5 : vitrine (faite)
 
-- [ ] Rédiger un **README public**, en français ou en anglais selon le choix de l'auteur : le pitch, des captures, un lien vers la démo, l'architecture (schéma), les choix techniques (zéro dépendance lourde, garde-fous, SQLite intégré, prompts Claude Code) et le lancement local en une commande.
-- [ ] Adapter la page d'accueil (`HomePage.tsx`) au contexte démo.
-- [ ] Ajouter une licence, au choix de l'auteur.
-- [ ] Préparer une courte fiche projet pour le site CV : titre, résumé, stack, liens.
+- [x] README public en anglais (`README.md`) et en français (`README.fr.md`) : pitch, captures (`docs/screenshots/`), architecture en schéma Mermaid, choix techniques, lancement local. Le lien vers la démo reste à ajouter (phase 6).
+- [x] Page d'accueil : l'histoire du projet (« quand j'arrive chez un client… ») et un encadré sur la démo.
+- [x] Interface bilingue FR/EN sans bibliothèque : `client/src/i18n.ts`, `tr('fr', 'en')` appelé au rendu, sélecteur dans l'en-tête, langue mémorisée. Les textes produits par le serveur restent en français : erreurs, prompts Claude Code, libellés d'environnements de la config, description des plannings TNR.
+- [x] Licence MIT.
+- [x] Fiche projet pour le site CV : `.private/fiche-cv.md` (non versionnée).
 
 ## Phase 6 : hébergement sur le VPS
 
