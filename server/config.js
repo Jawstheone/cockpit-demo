@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDemoEnv, scrubEnv, lockOutbound } from './demo.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -28,6 +29,15 @@ function loadDotEnv() {
   }
 }
 loadDotEnv();
+
+/** Mode demo (server/demo.js) : verrouille avant que les autres modules ne lisent l'environnement
+ *  ou n'appellent le reseau. DEMO=1 implique MOCK=1 et rien ne peut le desactiver. */
+export const DEMO = isDemoEnv();
+if (DEMO) {
+  const removed = scrubEnv();
+  lockOutbound();
+  if (removed.length) console.warn(`  [demo] variables ignorees : ${removed.join(', ')}`);
+}
 
 const DEFAULTS = {
   stages: { preprod: 'Pre-prod', prod: 'Prod' },
@@ -153,8 +163,9 @@ function brandLibrary(brand) {
 
 function readBrandsFile() {
   const candidates = [
-    ...(process.env.BRANDS_FILE ? [path.resolve(ROOT, process.env.BRANDS_FILE)] : []),
-    path.join(ROOT, 'config', 'brands.json'),
+    // En demo, seule la config d'exemple (marques fictives) est lue.
+    ...(!DEMO && process.env.BRANDS_FILE ? [path.resolve(ROOT, process.env.BRANDS_FILE)] : []),
+    ...(DEMO ? [] : [path.join(ROOT, 'config', 'brands.json')]),
     path.join(ROOT, 'config', 'brands.example.json'),
   ];
   for (const file of candidates) {
@@ -196,7 +207,8 @@ function buildConfig() {
     project: process.env.AZDO_PROJECT ?? '',
     pat: process.env.AZDO_PAT ?? '',
   };
-  config.mock = process.env.MOCK === '1' || process.env.MOCK === 'true';
+  config.demo = DEMO;
+  config.mock = DEMO || process.env.MOCK === '1' || process.env.MOCK === 'true';
   config.port = Number(process.env.PORT ?? 5174);
 
   config.brands = (parsed.brands ?? []).map((brand) => ({
@@ -214,7 +226,7 @@ export const config = buildConfig();
 /** Liste des problemes de config a afficher dans l'UI plutot que de planter. */
 export function configIssues() {
   const issues = [];
-  if (config.isExampleConfig) {
+  if (config.isExampleConfig && !config.demo) {
     issues.push({
       level: 'warn',
       message:

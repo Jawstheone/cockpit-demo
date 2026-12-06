@@ -57,6 +57,7 @@ app.use(
 app.get('/api/status', (req, res) => {
   res.json({
     ok: true,
+    demo: config.demo,
     mock: config.mock,
     org: config.azure.org,
     project: config.azure.project,
@@ -374,11 +375,12 @@ if (fs.existsSync(dist)) {
 
 /* -------------------------------- Demarrage ------------------------------ */
 
-app.listen(config.port, () => {
+export const server = app.listen(config.port, () => {
   const issues = configIssues();
   console.log('');
   console.log(`  Cockpit — serveur sur http://localhost:${config.port}`);
-  if (config.mock) console.log('  MODE MOCK : aucune requete vers Azure DevOps.');
+  if (config.demo) console.log('  MODE DEMO : donnees fictives, aucun appel externe (verrouille).');
+  else if (config.mock) console.log('  MODE MOCK : aucune requete vers Azure DevOps.');
   else console.log(`  Azure DevOps : ${config.azure.org} / ${config.azure.project}`);
   console.log(`  Config : ${path.relative(ROOT, config.configFile)}`);
   if (fs.existsSync(dist)) console.log(`  Front servi depuis dist/`);

@@ -47,6 +47,8 @@ const CANDIDATES = {
 const ORDER = ['chrome', 'edge', 'brave', 'chromium'];
 
 export function resolveBrowser() {
+  // Demo : aucun navigateur sur le serveur (et rien a reveler sur son systeme de fichiers).
+  if (config.demo) return { path: null, family: null, exists: false };
   if (config.privateBrowser.executablePath) {
     return {
       path: config.privateBrowser.executablePath,
@@ -87,6 +89,7 @@ function privateFlags(family, mode) {
  * Retourne { ok, browser, mode, urls } ou { ok:false, reason }.
  */
 export function openPrivate(urls, { mode } = {}) {
+  if (config.demo) return { ok: false, reason: 'Mode démo : aucun navigateur n\'est lancé sur le serveur.' };
   const clean = urls.filter(Boolean);
   if (!clean.length) return { ok: false, reason: 'Aucune URL a ouvrir.' };
 

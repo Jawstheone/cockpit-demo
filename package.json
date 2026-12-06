@@ -12,6 +12,7 @@
     "discover": "node scripts/discover.js",
     "build": "npm run typecheck && vite build",
     "start": "node server/index.js",
+    "start:demo": "DEMO=1 node server/index.js",
     "typecheck": "tsc --noEmit -p client/tsconfig.json && tsc --noEmit -p server/tsconfig.json",
     "test": "node --test \"server/**/*.test.ts\"",
     "snyk:collect": "node --disable-warning=ExperimentalWarning scripts/snyk-collect.js"
