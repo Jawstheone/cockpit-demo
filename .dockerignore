@@ -1,0 +1,8 @@
+# Seul le necessaire entre dans l'image : jamais de secret ni de donnees locales.
+*
+!package.json
+!package-lock.json
+!vite.config.ts
+!client/
+!server/
+!config/brands.example.json

@@ -1,0 +1,30 @@
+# Instance de demo publique de Cockpit.
+#   docker compose up -d --build
+# Le conteneur n'ecoute que sur 127.0.0.1 : le reverse proxy (Caddy, nginx...) de la machine
+# termine le HTTPS et transmet a http://127.0.0.1:5174. Voir docs/DEPLOY.md.
+services:
+  cockpit:
+    build: .
+    image: cockpit-demo
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5174:5174"
+    environment:
+      # DEMO=1 est deja impose par l'image ; un proxy devant le conteneur.
+      TRUST_PROXY: "1"
+    # Durcissement : rien a ecrire sur le disque, aucun privilege.
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

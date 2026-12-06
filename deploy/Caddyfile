@@ -1,0 +1,9 @@
+# Exemple Caddy : HTTPS automatique (Let's Encrypt) et proxy vers le conteneur.
+# Remplacer cockpit.example.com par le sous-domaine reel.
+# Caddy transmet X-Forwarded-For et X-Forwarded-Proto, et envoie le flux SSE sans tampon :
+# https://caddyserver.com/docs/caddyfile/directives/reverse_proxy
+cockpit.example.com {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:5174
+}

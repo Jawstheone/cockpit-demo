@@ -1,0 +1,39 @@
+# Alternative sans Docker : service systemd.
+# Hypotheses : code dans /opt/cockpit (npm ci && npm run build deja faits), Node >= 22.18 dans /usr/bin/node,
+# utilisateur systeme "cockpit" sans shell. Installation : voir docs/DEPLOY.md.
+[Unit]
+Description=Cockpit (demo publique, donnees simulees)
+After=network.target
+
+[Service]
+Type=simple
+User=cockpit
+Group=cockpit
+WorkingDirectory=/opt/cockpit
+Environment=NODE_ENV=production
+Environment=DEMO=1
+Environment=HOST=127.0.0.1
+Environment=PORT=5174
+Environment=TRUST_PROXY=1
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server/index.js
+Restart=on-failure
+RestartSec=5
+
+# Durcissement : lecture seule, aucun privilege, aucun acces aux dossiers personnels.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+MemoryMax=512M
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target
