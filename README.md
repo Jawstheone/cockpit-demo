@@ -8,7 +8,7 @@ When I join a client, information is often everywhere, scattered across differen
 
 > **This repository is a public demo.** Brands, sites, pipelines and vulnerabilities are fictional, and every integration (Azure DevOps, Azure, Snyk, Teams) is simulated. The demo server refuses any outgoing network call.
 
-**Live demo:** *link coming soon*
+**Live demo:** <https://cockpit-demo.yakafaucon.fr>
 
 ![Cockpit home page](docs/screenshots/home.jpg)
 

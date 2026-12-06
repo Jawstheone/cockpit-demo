@@ -77,7 +77,7 @@ Préparé dans le dépôt, indépendamment du VPS (voir [DEPLOY.md](DEPLOY.md)) 
 - [x] En-têtes de sécurité côté serveur : CSP `'self'`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`. Cache long pour `dist/assets`, `no-cache` pour `index.html`.
 - [x] Exemples de reverse proxy avec HTTPS et `TRUST_PROXY=1` : `deploy/Caddyfile` et `deploy/nginx.conf`.
 - [x] CI GitHub Actions (`.github/workflows/ci.yml`) : tests et build (typecheck inclus), plus le build de l'image.
-- [ ] Côté auteur : choisir le sous-domaine, créer l'enregistrement DNS, installer sur le VPS et remplacer « lien à venir » dans les README.
+- [x] En ligne sur https://cockpit-demo.yakafaucon.fr : conteneur derrière le Caddy existant du VPS, sur un réseau Docker dédié. HTTPS, CSP, cookie `Secure` et suivi des livraisons en direct vérifiés.
 
 ---
 

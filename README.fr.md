@@ -8,7 +8,7 @@ Quand j'arrive chez un client, les informations sont souvent partout, dispersée
 
 > **Ce dépôt est une démo publique.** Marques, sites, pipelines et failles sont fictifs, et toutes les intégrations (Azure DevOps, Azure, Snyk, Teams) sont simulées. Le serveur de démo refuse tout appel réseau sortant.
 
-**Démo en ligne :** *lien à venir*
+**Démo en ligne :** <https://cockpit-demo.yakafaucon.fr>
 
 ![Page d'accueil de Cockpit](docs/screenshots/home.jpg)
 
