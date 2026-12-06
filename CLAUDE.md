@@ -52,6 +52,7 @@ Autres points :
 - Toute l'API est sous `/api/*`, définie dans `server/index.js`.
 - `config.mock` vient de `server/config.js` (`MOCK=1`). Sans `config/brands.json`, c'est `config/brands.example.json` qui sert (7 marques « Brand 1…7 »).
 - Mode démo : `server/demo.js`, activé par `DEMO=1` dans `server/config.js` avant tout autre module (mock forcé, env nettoyé, `fetch`, `http(s)` et `child_process` bloqués). `server/demo.test.ts` parcourt l'API en démo et échoue au moindre appel externe : l'enrichir à chaque nouvelle route.
+- État par session en démo : `server/session.js` (AsyncLocalStorage, cookie `cockpit_sid`). Tout état modifiable d'un module passe par `sessionState(() => ({ ... }))`, jamais par une variable de module : sinon les visiteurs de l'instance publique le partagent. Hors démo, l'état reste global.
 - Garde-fous existants à conserver : `GUARD_NO_APPROVALS`, `GUARD_LIBRARY` (dans `azure.js`, `library.js` et `mock.js`), `url-guard.js`, `public-error.js` (aucune fuite d'erreur interne) et `rate-limit.js`.
 - Prompts Claude Code générés à la demande : `server/tnr/prompt.ts` et `server/snyk/prompt.ts`. C'est le point fort de l'outil, à mettre en avant dans la démo.
 

@@ -30,19 +30,19 @@ L'inventaire précis des termes à remplacer et le script de contrôle sont dans
 
 Routes et modules qui agissent ou écrivent aujourd'hui, même en mock :
 
-| Route / module | Aujourd'hui | En démo |
+| Route / module | Avant | En démo (fait) |
 |---|---|---|
-| `POST /api/open-private` (`browser.js`) | lance un navigateur **sur le serveur** (`spawn`) | désactiver côté serveur ; côté client, ouvrir un simple lien |
-| `POST /api/health/restart` (`monitor.js`, `arm.js`) | simulé, mais écrit un journal d'audit sur disque | simulé, sans écriture disque |
-| `POST /api/config/*` (`library.js`) | mock en mémoire, mais écrit dans `backups/` et `config-audit.log` | en mémoire uniquement |
-| `POST /api/deploy` (`run.js`) | simulé, mais persiste `.run-state.json` | en mémoire |
-| `POST /api/tnr/runs/.../relaunch` | file simulée (`fakeAzure.queue`) | conserver, c'est une bonne démo |
-| `PUT/DELETE /api/snyk/issues/:id/mask` | écrit en SQLite | conserver, sur une base démo qu'on réinitialise |
-| `POST /api/snyk/refresh`, `/collect`, `/webhook`, `/alerts/test` | appels Snyk ou Teams réels | désactiver, ou simuler une collecte sur les données démo |
-| `POST /api/ping`, `/api/ping-all` | mock en démo (`health.js`) | vérifier qu'aucune URL fournie par l'utilisateur n'est jamais jointe |
+| `POST /api/open-private` (`browser.js`) | lance un navigateur **sur le serveur** (`spawn`) | aucun navigateur lancé ; message « sites fictifs » ✓ |
+| `POST /api/health/restart` (`monitor.js`, `arm.js`) | simulé, mais écrit un journal d'audit sur disque | simulé, sans écriture disque ✓ |
+| `POST /api/config/*` (`library.js`) | mock en mémoire, mais écrit dans `backups/` et `config-audit.log` | en mémoire uniquement, sauvegarde simulée ✓ |
+| `POST /api/deploy` (`run.js`) | simulé, mais persiste `.run-state.json` | en mémoire ✓ |
+| `POST /api/tnr/runs/.../relaunch` | file simulée (`fakeAzure.queue`) | conservé, par session ✓ |
+| `PUT/DELETE /api/snyk/issues/:id/mask` | écrit en SQLite | base `:memory:` par session (données en phase 3) |
+| `POST /api/snyk/refresh`, `/collect`, `/webhook`, `/alerts/test` | appels Snyk ou Teams réels | 403 avec message ✓ |
+| `POST /api/ping`, `/api/ping-all` | `pingOnce` faisait un vrai `fetch` même en mock | simulé en mock ✓ |
 
-- [ ] **Réinitialisation de l'état** : comme les visiteurs partagent l'état, prévoir une remise à zéro périodique (par exemple toutes les heures, ou au redémarrage) ou un état par session. À trancher avec l'auteur.
-- [ ] Rate limiting déjà présent : vérifier les limites pour un usage public. `TRUST_PROXY=1` derrière le reverse proxy.
+- [x] **État par session** (décision de l'auteur) : `server/session.js`, AsyncLocalStorage et cookie `cockpit_sid` (HttpOnly, SameSite=Lax), expiration après 1 h d'inactivité, 500 sessions au plus, bouton « Réinitialiser ma démo ». Aucune écriture disque en démo (verrou `node:fs`).
+- [x] Rate limiting vérifié : 600 requêtes et 60 actions (POST, PUT, DELETE) par minute et par IP, adapté à un usage public. `TRUST_PROXY=1` derrière le reverse proxy : à poser en phase 6 (il conditionne aussi l'attribut `Secure` du cookie).
 
 ## Phase 3 : données Snyk fictives
 
