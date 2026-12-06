@@ -21,10 +21,10 @@ L'inventaire précis des termes à remplacer et le script de contrôle sont dans
 
 ## Phase 1 : verrouiller le mode démo
 
-- [ ] Ajouter un mode `DEMO=1` qui implique `MOCK=1` et ne peut pas être désactivé par une autre variable. Le plus simple est de le rendre inconditionnel dans le build de démo.
-- [ ] Au démarrage en démo, refuser ou ignorer toutes les variables sensibles : `AZDO_*`, `SNYK_*`, `TEAMS_WEBHOOK_URL`, `*_SECRET`.
-- [ ] Ajouter un test qui vérifie qu'aucun `fetch` ou `execFile` réel n'est atteignable en démo, par exemple en remplaçant `globalThis.fetch` par une fonction qui lève une erreur.
-- [ ] Ajouter dans l'UI un bandeau discret : « Démo : données fictives, aucune action réelle ».
+- [x] Ajouter un mode `DEMO=1` qui implique `MOCK=1` et ne peut pas être désactivé par une autre variable. Le plus simple est de le rendre inconditionnel dans le build de démo.
+- [x] Au démarrage en démo, refuser ou ignorer toutes les variables sensibles : `AZDO_*`, `SNYK_*`, `TEAMS_WEBHOOK_URL`, `*_SECRET`.
+- [x] Ajouter un test qui vérifie qu'aucun `fetch` ou `execFile` réel n'est atteignable en démo, par exemple en remplaçant `globalThis.fetch` par une fonction qui lève une erreur.
+- [x] Ajouter dans l'UI un bandeau discret : « Démo : données fictives, aucune action réelle ».
 
 ## Phase 2 : neutraliser les effets de bord (instance publique et partagée)
 

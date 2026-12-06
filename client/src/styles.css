@@ -87,6 +87,20 @@ code,
   padding-bottom: 76px;
 }
 
+/* Bandeau discret de l'instance de demonstration (au-dessus de la barre, defile avec la page). */
+.demo-strip {
+  margin: 0;
+  padding: 4px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--accent-soft);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.demo-strip strong {
+  color: var(--accent);
+}
+
 .topbar {
   position: sticky;
   top: 0;

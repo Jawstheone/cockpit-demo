@@ -208,6 +208,11 @@ export default function App() {
 
   return (
     <div className="app">
+      {status?.demo && (
+        <p className="demo-strip" role="note">
+          <strong>Démo</strong> : données fictives, aucune action réelle.
+        </p>
+      )}
       <header className="topbar">
         <div className="topbar__title">
           <h1 className="topbar__logo">
@@ -229,8 +234,8 @@ export default function App() {
             </a>
           </h1>
           <span className="muted small">
-            {status ? `${status.org} / ${status.project}` : '…'}
-            {status?.mock && <span className="tag tag--mock">MOCK</span>}
+            {!status ? '…' : status.demo ? null : `${status.org} / ${status.project}`}
+            {status?.mock && <span className="tag tag--mock">{status.demo ? 'DÉMO' : 'MOCK'}</span>}
           </span>
         </div>
         <nav className="tabs" aria-label="Sections">

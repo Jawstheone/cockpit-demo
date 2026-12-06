@@ -132,6 +132,8 @@ export interface ConfigIssue {
 
 export interface ServerStatus {
   ok: boolean;
+  /** Instance de demonstration publique : donnees fictives, aucun appel externe. */
+  demo?: boolean;
   mock: boolean;
   org: string;
   project: string;

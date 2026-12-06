@@ -33,6 +33,7 @@ npm run typecheck   # client + serveur
 npm run build       # typecheck + vite build -> dist/
 npm run dev:mock    # serveur en MOCK=1 + Vite (http://localhost:5173)
 MOCK=1 npm start    # serveur seul, sert dist/ (port 5174 par défaut)
+npm run start:demo  # idem en DEMO=1 : mock forcé, variables sensibles ignorées, réseau et processus bloqués
 ```
 
 ## Architecture
@@ -50,6 +51,7 @@ Autres points :
 - Le routage se fait par hash dans `client/src/App.tsx` (`TABS`, `tabFromHash`).
 - Toute l'API est sous `/api/*`, définie dans `server/index.js`.
 - `config.mock` vient de `server/config.js` (`MOCK=1`). Sans `config/brands.json`, c'est `config/brands.example.json` qui sert (7 marques « Brand 1…7 »).
+- Mode démo : `server/demo.js`, activé par `DEMO=1` dans `server/config.js` avant tout autre module (mock forcé, env nettoyé, `fetch`, `http(s)` et `child_process` bloqués). `server/demo.test.ts` parcourt l'API en démo et échoue au moindre appel externe : l'enrichir à chaque nouvelle route.
 - Garde-fous existants à conserver : `GUARD_NO_APPROVALS`, `GUARD_LIBRARY` (dans `azure.js`, `library.js` et `mock.js`), `url-guard.js`, `public-error.js` (aucune fuite d'erreur interne) et `rate-limit.js`.
 - Prompts Claude Code générés à la demande : `server/tnr/prompt.ts` et `server/snyk/prompt.ts`. C'est le point fort de l'outil, à mettre en avant dans la démo.
 
