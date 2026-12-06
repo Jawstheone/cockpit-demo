@@ -2,6 +2,7 @@
   "name": "cockpit",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Cockpit : livrer, configurer, surveiller et securiser des sites web depuis une seule page (releases Azure DevOps, librairies, health check, TNR Playwright, Snyk). Demo en donnees simulees.",
   "scripts": {
