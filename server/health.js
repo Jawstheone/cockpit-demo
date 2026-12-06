@@ -2,6 +2,8 @@ import { config } from './config.js';
 
 /** Un seul GET, avec timeout. Retourne { ok, status, error, durationMs }. */
 export async function pingOnce(url, { requestTimeoutMs, expectStatus, headers } = {}) {
+  // En mock, aucune requete : les URL des brands sont fictives (*.example.com).
+  if (config.mock) return mockPing(url);
   const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(
@@ -33,6 +35,12 @@ export async function pingOnce(url, { requestTimeoutMs, expectStatus, headers } 
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Reponse simulee : 200 apres un court delai. */
+function mockPing(url) {
+  const durationMs = 80 + Math.round(Math.random() * 320);
+  return new Promise((resolve) => setTimeout(() => resolve({ ok: true, status: 200, finalUrl: url, durationMs, error: null }), durationMs));
 }
 
 export function healthUrl(brandUrl) {
