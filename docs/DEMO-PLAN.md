@@ -53,12 +53,12 @@ Routes et modules qui agissent ou écrivent aujourd'hui, même en mock :
 - [x] Coût par visiteur : les 91 collectes (~100 ms) sont calculées au plus une fois par heure. Chaque base de session les rejoue ensuite en ~8 ms grâce à un changeset SQLite (`createSession` / `applyChangeset` de `node:sqlite`).
 - [x] Tests : `server/snyk/demo-data.test.ts`. `server/demo.test.ts` couvre maintenant les routes Snyk et le rafraîchissement.
 
-## Phase 4 : enrichir les autres mocks
+## Phase 4 : enrichir les autres mocks (faite)
 
-- [ ] **Livraison** : les scénarios `MOCK_SCENARIO` existent (`normal`, `uptodate`, `noprod`, `delivered`). Il faut que la démo retombe sur un état rejouable, par exemple avec un bouton « réinitialiser la démo ».
-- [ ] **TNR** : `server/tnr/fixtures.ts` contient déjà des runs, des échecs, des logs et des captures. Remplacer les captures factices par des images de démo crédibles et anonymes.
-- [ ] **Health** : redirections et sites en panne simulés dans `monitor.js` (`mockRedirect`, `mockDown`). Les garder, avec des noms fictifs.
-- [ ] **Configuration** : vérifier que tout le parcours (matrice de clés, édition, duplication, découpage) fonctionne en mémoire.
+- [x] **Livraison** : l'état reste rejouable grâce au bouton « Réinitialiser ma démo » de la phase 2. Les scénarios `MOCK_SCENARIO` restent utiles en local.
+- [x] **TNR** : les captures sont des maquettes d'un site fictif « Brand 1 », dessinées sans dépendance (`server/tnr/demo-screenshots.ts`). On y voit une page d'erreur, une connexion bloquée et un bandeau cookies. Le log de l'étape Playwright est réaliste (121 lignes, 3 échecs, bilan).
+- [x] **Health** : chaque marque a une URL de production (`config/brands.example.json`). La colonne Production montre maintenant Brand 4 « Migré » et la redirection de Brand 2. Le site en panne (Brand 5) et le 503 (Brand 2, staging origin) sont conservés.
+- [x] **Configuration** : `server/demo.test.ts` déroule tout le parcours en mémoire : modification, ajout par marque, duplication, suppression, édition d'un groupe et découpage de Production.
 
 ## Phase 5 : vitrine
 
