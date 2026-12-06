@@ -36,6 +36,7 @@ import {
   releaseWebUrl,
 } from './client.js';
 import { invalidateCatalog } from './versions.js';
+import { sessionState } from './session.js';
 
 const ENVS = config.library.environments;
 const PREFIX = config.library.groupPrefix;
@@ -61,27 +62,27 @@ export class LibraryError extends Error {
 /* Modele                                                              */
 /* ------------------------------------------------------------------ */
 
-let cache = { at: 0, data: null, promise: null };
-let writing = false;
+/** Modele en cache et ecriture en cours : par session en demo (server/session.js). */
+const S = sessionState(() => ({ cache: { at: 0, data: null, promise: null }, writing: false }));
 
 export function invalidateLibrary() {
-  cache = { at: 0, data: null, promise: null };
+  S().cache = { at: 0, data: null, promise: null };
 }
 
 async function loadModel({ force = false } = {}) {
-  if (!force && cache.data && Date.now() - cache.at < CACHE_TTL_MS) return cache.data;
-  if (!force && cache.promise) return cache.promise;
+  if (!force && S().cache.data && Date.now() - S().cache.at < CACHE_TTL_MS) return S().cache.data;
+  if (!force && S().cache.promise) return S().cache.promise;
   const promise = buildModel().then(
     (data) => {
-      cache = { at: Date.now(), data, promise: null };
+      S().cache = { at: Date.now(), data, promise: null };
       return data;
     },
     (error) => {
-      cache.promise = null;
+      S().cache.promise = null;
       throw error;
     },
   );
-  cache.promise = promise;
+  S().cache.promise = promise;
   return promise;
 }
 
@@ -750,12 +751,12 @@ function otherChanges(before, after, allowed) {
 }
 
 async function withWriteLock(fn) {
-  if (writing) throw new LibraryError('Une écriture est déjà en cours.', 409);
-  writing = true;
+  if (S().writing) throw new LibraryError('Une écriture est déjà en cours.', 409);
+  S().writing = true;
   try {
     return await fn();
   } finally {
-    writing = false;
+    S().writing = false;
     invalidateLibrary();
   }
 }

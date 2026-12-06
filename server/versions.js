@@ -1,8 +1,10 @@
 import { config } from './config.js';
 import { listReleases, findStage, releaseVersion, releaseWebUrl } from './client.js';
+import { sessionState } from './session.js';
 
 const CACHE_TTL_MS = 30_000;
-let cache = { at: 0, data: null, promise: null };
+/** Catalogue en cache : par session en demo (il reflete les releases simulees du visiteur). */
+const S = sessionState(() => ({ cache: { at: 0, data: null, promise: null } }));
 
 /** Etat d'une brand : ce qui est en prod, ce qui est en pre-prod,
  *  et toutes les releases candidates (>= la version de prod). */
@@ -78,10 +80,10 @@ function buildDefinitionUrl(definitionId) {
 }
 
 export async function getCatalog({ force = false } = {}) {
-  if (!force && cache.data && Date.now() - cache.at < CACHE_TTL_MS) return cache.data;
-  if (cache.promise) return cache.promise;
+  if (!force && S().cache.data && Date.now() - S().cache.at < CACHE_TTL_MS) return S().cache.data;
+  if (S().cache.promise) return S().cache.promise;
 
-  cache.promise = (async () => {
+  S().cache.promise = (async () => {
     const brands = await Promise.all(config.brands.map(inspectBrand));
 
     /** version -> { version, createdOn, byBrand: { key: candidate } }
@@ -183,16 +185,16 @@ export async function getCatalog({ force = false } = {}) {
       warnings,
     };
 
-    cache = { at: Date.now(), data, promise: null };
+    S().cache = { at: Date.now(), data, promise: null };
     return data;
   })().catch((error) => {
-    cache.promise = null;
+    S().cache.promise = null;
     throw error;
   });
 
-  return cache.promise;
+  return S().cache.promise;
 }
 
 export function invalidateCatalog() {
-  cache = { at: 0, data: null, promise: null };
+  S().cache = { at: 0, data: null, promise: null };
 }

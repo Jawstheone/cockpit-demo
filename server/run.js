@@ -6,9 +6,13 @@ import { config, ROOT } from './config.js';
 import { getCatalog, invalidateCatalog } from './versions.js';
 import { getRelease, deployStage, findStage, listPendingApprovals, releaseWebUrl } from './client.js';
 import { waitUntilUp, healthUrl } from './health.js';
+import { sessionState } from './session.js';
 
-export const bus = new EventEmitter();
-bus.setMaxListeners(50);
+function newBus() {
+  const bus = new EventEmitter();
+  bus.setMaxListeners(50);
+  return bus;
+}
 
 /**
  * Statuts d'une brand pendant une livraison :
@@ -32,8 +36,11 @@ const TERMINAL = new Set([BRAND_STATUS.up, BRAND_STATUS.failed, BRAND_STATUS.ski
 
 const AZURE_FAILED = new Set(['rejected', 'canceled', 'partiallySucceeded']);
 
-let currentRun = null;
-let abortController = null;
+/** Livraison courante, son bus SSE et son abort : par session en demo (server/session.js). */
+const S = sessionState(() => ({ bus: newBus(), currentRun: restore(), abortController: null }));
+
+/** Bus des mises a jour de la livraison (flux SSE) de la session courante. */
+export const runBus = () => S().bus;
 
 /* --------------------------- Persistance disque --------------------------- */
 /* Fermer l'onglet ne perd rien (l'etat vit cote serveur et le flux SSE le
@@ -50,7 +57,7 @@ function save({ immediate = false } = {}) {
   clearTimeout(saveTimer);
   const write = () => {
     try {
-      fs.writeFileSync(STATE_FILE, JSON.stringify(currentRun ?? null), 'utf8');
+      fs.writeFileSync(STATE_FILE, JSON.stringify(S().currentRun ?? null), 'utf8');
     } catch {
       // Un disque plein ou un dossier en lecture seule ne doit pas casser
       // une livraison en cours : la persistance est un confort, pas un besoin.
@@ -88,19 +95,17 @@ function restore() {
   }
 }
 
-currentRun = restore();
-
 export function getCurrentRun() {
-  return currentRun;
+  return S().currentRun;
 }
 
 function emit() {
-  bus.emit('run', currentRun);
-  save({ immediate: currentRun?.state === 'finished' });
+  S().bus.emit('run', S().currentRun);
+  save({ immediate: S().currentRun?.state === 'finished' });
 }
 
 function patchBrand(key, patch) {
-  const brand = currentRun.brands.find((b) => b.key === key);
+  const brand = S().currentRun.brands.find((b) => b.key === key);
   if (!brand) return;
   Object.assign(brand, patch, { updatedAt: new Date().toISOString() });
   recomputeRunState();
@@ -108,21 +113,21 @@ function patchBrand(key, patch) {
 }
 
 function recomputeRunState() {
-  const brands = currentRun.brands;
+  const brands = S().currentRun.brands;
   const done = brands.every((b) => TERMINAL.has(b.status));
   if (!done) {
-    currentRun.state = 'running';
+    S().currentRun.state = 'running';
     return;
   }
-  currentRun.state = 'finished';
-  currentRun.finishedAt ??= new Date().toISOString();
+  S().currentRun.state = 'finished';
+  S().currentRun.finishedAt ??= new Date().toISOString();
   const failed = brands.filter((b) => b.status === BRAND_STATUS.failed).length;
   const up = brands.filter((b) => b.status === BRAND_STATUS.up).length;
-  currentRun.outcome = failed === 0 ? 'success' : up > 0 ? 'partial' : 'failure';
+  S().currentRun.outcome = failed === 0 ? 'success' : up > 0 ? 'partial' : 'failure';
 }
 
 export async function startRun({ version, brandKeys }) {
-  if (currentRun && currentRun.state === 'running') {
+  if (S().currentRun && S().currentRun.state === 'running') {
     const error = new Error('Une livraison est deja en cours.');
     error.code = 'RUN_IN_PROGRESS';
     throw error;
@@ -141,8 +146,8 @@ export async function startRun({ version, brandKeys }) {
     (brand) => !brandKeys?.length || brandKeys.includes(brand.key),
   );
 
-  abortController = new AbortController();
-  currentRun = {
+  S().abortController = new AbortController();
+  S().currentRun = {
     id: randomUUID(),
     version,
     state: 'running',
@@ -177,20 +182,20 @@ export async function startRun({ version, brandKeys }) {
 
   // On ne bloque pas la reponse HTTP : la livraison vit dans le bus SSE.
   runAll(versionEntry).catch((error) => {
-    currentRun.state = 'finished';
-    currentRun.outcome = 'failure';
-    currentRun.error = error.message;
-    currentRun.finishedAt = new Date().toISOString();
+    S().currentRun.state = 'finished';
+    S().currentRun.outcome = 'failure';
+    S().currentRun.error = error.message;
+    S().currentRun.finishedAt = new Date().toISOString();
     emit();
   });
 
-  return currentRun;
+  return S().currentRun;
 }
 
 export function abortRun() {
-  abortController?.abort();
-  if (currentRun?.state === 'running') {
-    for (const brand of currentRun.brands) {
+  S().abortController?.abort();
+  if (S().currentRun?.state === 'running') {
+    for (const brand of S().currentRun.brands) {
       if (!TERMINAL.has(brand.status)) {
         brand.status = BRAND_STATUS.failed;
         brand.message = 'Suivi interrompu (le deploiement Azure, lui, continue)';
@@ -199,11 +204,11 @@ export function abortRun() {
     recomputeRunState();
     emit();
   }
-  return currentRun;
+  return S().currentRun;
 }
 
 async function runAll(versionEntry) {
-  const todo = currentRun.brands.filter((b) => b.status === BRAND_STATUS.pending);
+  const todo = S().currentRun.brands.filter((b) => b.status === BRAND_STATUS.pending);
   const limit = Math.max(1, config.deploy.maxParallel);
 
   const queue = [...todo];
@@ -237,7 +242,7 @@ async function deployBrand(brand, versionEntry) {
   const deadline = Date.now() + config.deploy.deployTimeoutMs;
 
   while (Date.now() < deadline) {
-    if (abortController.signal.aborted) return;
+    if (S().abortController.signal.aborted) return;
     await sleep(config.deploy.pollIntervalMs);
 
     const release = await getRelease(candidate.releaseId);
@@ -287,7 +292,7 @@ async function runHealthCheck(brand, brandConfig) {
   patchBrand(brand.key, { status: BRAND_STATUS.checking, message: `Verification de ${url}` });
 
   const result = await waitUntilUp(url, {
-    signal: abortController.signal,
+    signal: S().abortController.signal,
     onAttempt: ({ attempt, result: attemptResult }) => {
       patchBrand(brand.key, {
         healthAttempts: attempt,
@@ -314,10 +319,10 @@ async function runHealthCheck(brand, brandConfig) {
  *  et surtout on ne la valide pas. */
 async function checkPendingApprovals() {
   try {
-    const releaseIds = currentRun.brands.map((b) => b.releaseId).filter(Boolean);
+    const releaseIds = S().currentRun.brands.map((b) => b.releaseId).filter(Boolean);
     const approvals = await listPendingApprovals(releaseIds);
     if (approvals.length) {
-      currentRun.approvalWarning = {
+      S().currentRun.approvalWarning = {
         count: approvals.length,
         message:
           'Des approbations sont en attente cote Azure (prod-swap). Cockpit ne les valide jamais : a laisser en l\'etat.',

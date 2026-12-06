@@ -3,7 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { config, configIssues, ROOT } from './config.js';
 import { getCatalog, invalidateCatalog } from './versions.js';
-import { bus, startRun, abortRun, getCurrentRun } from './run.js';
+import { runBus, startRun, abortRun, getCurrentRun } from './run.js';
 import { openPrivate, resolveBrowser } from './browser.js';
 import { pingOnce, healthUrl } from './health.js';
 import { checkUrl, checkUrls } from './url-guard.js';
@@ -31,6 +31,13 @@ import { AzdoError, AzdoHttpReader } from './tnr/azdo.ts';
 import { AzdoBuildQueue } from './tnr/queue.ts';
 import { TnrService, TnrConflictError, TnrNotFoundError, TnrQueryError } from './tnr/service.ts';
 import { FIXTURE_PIPELINES, fakeAzure } from './tnr/fixtures.ts';
+import { sessionMiddleware, sessionState, resetSession } from './session.js';
+
+/** Une instance par session en demo, une seule hors demo. */
+const sessionScoped = (create) => {
+  const state = sessionState(() => ({ instance: create() }));
+  return () => state().instance;
+};
 
 const app = express();
 // N'annonce pas la techno du serveur (en-tete X-Powered-By: Express, signale par Snyk Code).
@@ -52,7 +59,18 @@ app.use(
   }),
 );
 
+// Demo : chaque visiteur a son propre etat (server/session.js). Apres express.json : le contexte
+// AsyncLocalStorage doit couvrir les gestionnaires, pas la lecture du corps de la requete.
+app.use('/api', sessionMiddleware());
+
 /* ---------------------------------- API --------------------------------- */
+
+/** Demo : repart d'un etat neuf (nouvelle session). */
+app.post('/api/demo/reset', (req, res) => {
+  if (!config.demo) return res.status(404).json({ error: 'Route réservée à la démo' });
+  resetSession(req, res);
+  res.json({ ok: true });
+});
 
 app.get('/api/status', (req, res) => {
   res.json({
@@ -111,6 +129,8 @@ app.get('/api/run/stream', (req, res) => {
     res.write(`data: ${JSON.stringify(run ?? { state: 'idle' })}\n\n`);
   };
 
+  // Bus de la session du visiteur (une livraison simulee ne s'affiche que chez lui en demo).
+  const bus = runBus();
   send(getCurrentRun());
   const onRun = (run) => send(run);
   bus.on('run', onRun);
@@ -219,7 +239,8 @@ function createTnr() {
     problem: `Azure DevOps non configuré : ${missing.join(', ')} manquant(s) dans .env.`,
   });
 }
-const tnr = createTnr();
+/** Service TNR : par session en demo (chaque visiteur a sa file de relances simulees). */
+const tnr = sessionScoped(createTnr);
 
 function tnrError(res, error) {
   const status =
@@ -237,30 +258,30 @@ const tnrRoute = (handler) => async (req, res) => {
 };
 
 /* Derniers runs des pipelines TNR (?refresh=1 pour relire Azure, sinon cache de 2 min). */
-app.get('/api/tnr/overview', tnrRoute((req) => tnr.overview({ refresh: req.query.refresh === '1' })));
+app.get('/api/tnr/overview', tnrRoute((req) => tnr().overview({ refresh: req.query.refresh === '1' })));
 /* Tests en echec, etapes en erreur (fin de log) et artefacts d'un run d'un pipeline TNR suivi. */
-app.get('/api/tnr/runs/:id/failures', tnrRoute((req) => tnr.failures(req.params.id)));
+app.get('/api/tnr/runs/:id/failures', tnrRoute((req) => tnr().failures(req.params.id)));
 /* Log d'une etape d'un run (5000 dernieres lignes au plus). */
-app.get('/api/tnr/runs/:id/logs/:logId', tnrRoute((req) => tnr.log(req.params.id, req.params.logId)));
+app.get('/api/tnr/runs/:id/logs/:logId', tnrRoute((req) => tnr().log(req.params.id, req.params.logId)));
 /* Relance d'un pipeline TNR suivi (seule ecriture de l'onglet). Corps JSON { confirm: "<label>" } exige :
    un formulaire d'un autre site ne peut pas envoyer de JSON sans pre-requete CORS, donc pas de relance a son insu. */
 app.post(
   '/api/tnr/pipelines/:label/run',
   tnrRoute(async (req) => {
     if (!req.is('application/json') || req.body?.confirm !== req.params.label) throw new TnrQueryError('Confirmation de la relance manquante');
-    const result = await tnr.relaunch(req.params.label);
+    const result = await tnr().relaunch(req.params.label);
     console.log(`  [tnr] relance ${result.label} : run #${result.buildNumber}${result.branch ? ` (${result.branch})` : ''}`);
     return result;
   }),
 );
 /* Prompt Claude Code pour un test en echec du run (?job=WBE1&test=<nom complet>), genere a la demande. */
-app.get('/api/tnr/runs/:id/prompt', tnrRoute((req) => tnr.testPrompt(req.params.id, req.query.job, req.query.test)));
+app.get('/api/tnr/runs/:id/prompt', tnrRoute((req) => tnr().testPrompt(req.params.id, req.query.job, req.query.test)));
 /* Captures d'ecran des tests en echec d'un run (artefacts Defect_Screenshots), sans les images. */
-app.get('/api/tnr/runs/:id/screenshots', tnrRoute((req) => tnr.screenshots(req.params.id)));
+app.get('/api/tnr/runs/:id/screenshots', tnrRoute((req) => tnr().screenshots(req.params.id)));
 /* Une capture (?artifact=&file=) : seulement une image listee pour ce run, jamais un autre fichier. */
 app.get('/api/tnr/runs/:id/screenshot', async (req, res) => {
   try {
-    const { type, data } = await tnr.screenshot(req.params.id, req.query.artifact, req.query.file);
+    const { type, data } = await tnr().screenshot(req.params.id, req.query.artifact, req.query.file);
     res.set({
       'Content-Type': type,
       'Content-Length': String(data.length),
@@ -276,7 +297,8 @@ app.get('/api/tnr/runs/:id/screenshot', async (req, res) => {
 
 /* ---------------------------------- Snyk -------------------------------- */
 
-const snyk = new SnykService({ rawSettings: config.snyk, env: process.env, root: ROOT, localUrl: `http://localhost:${config.port}` });
+/** Service Snyk : par session en demo (base :memory: propre a chaque visiteur, masquages compris). */
+const snyk = sessionScoped(() => new SnykService({ rawSettings: config.snyk, env: process.env, root: ROOT, localUrl: `http://localhost:${config.port}` }));
 
 /** Demo : routes qui contactent Snyk ou Teams, ou recoivent leurs appels. Desactivees, avec un message. */
 const demoOff = (what) => (req, res, next) => (config.demo ? res.status(403).json({ error: `Démo : ${what} (aucun appel à Snyk ni à Teams).` }) : next());
@@ -313,51 +335,51 @@ const publicCollect = (result) => ({
   alertProjects: result.alertProjects.map((p) => ({ id: p.id, name: p.name })),
 });
 
-app.get('/api/snyk/status', snykRoute(() => snyk.status()));
+app.get('/api/snyk/status', snykRoute(() => snyk().status()));
 
 /* Donnees agregees. Filtres communs (query string, listes separees par des virgules) :
  *   category=runtime,tooling (defaut) | org=<slug>,... | repo=<repo Azure>,... | project=<id>,...
  *   kind=sca,code,license,iac,other
  *   severity=critical,high,... | state=open (defaut),masked,ignored,resolved | fixable=true|false
  *   q=texte | since=<date ISO de decouverte> | sort=priority|discovered|updated|project | limit | offset */
-app.get('/api/snyk/scope', snykRoute((req) => snyk.scope(req.query)));
+app.get('/api/snyk/scope', snykRoute((req) => snyk().scope(req.query)));
 /* Prompt de remediation autonome d'un repo, a coller dans Claude Code (?repo=Projet Azure/Repo). */
-app.get('/api/snyk/prompt', snykRoute((req) => snyk.prompt(req.query)));
-app.get('/api/snyk/summary', snykRoute((req) => snyk.summary(req.query)));
-app.get('/api/snyk/issues', snykRoute((req) => snyk.issues(req.query)));
-app.get('/api/snyk/top', snykRoute((req) => snyk.top(req.query)));
-app.get('/api/snyk/trend', snykRoute((req) => snyk.trend(req.query)));
-app.get('/api/snyk/events', snykRoute((req) => snyk.events(req.query)));
+app.get('/api/snyk/prompt', snykRoute((req) => snyk().prompt(req.query)));
+app.get('/api/snyk/summary', snykRoute((req) => snyk().summary(req.query)));
+app.get('/api/snyk/issues', snykRoute((req) => snyk().issues(req.query)));
+app.get('/api/snyk/top', snykRoute((req) => snyk().top(req.query)));
+app.get('/api/snyk/trend', snykRoute((req) => snyk().trend(req.query)));
+app.get('/api/snyk/events', snykRoute((req) => snyk().events(req.query)));
 
 /* Alertes Teams : historique et message de test (valide le lien du workflow). */
-app.get('/api/snyk/alerts', snykRoute(() => snyk.alerts()));
-app.post('/api/snyk/alerts/test', demoOff('test des alertes Teams désactivé'), snykRoute(() => snyk.testTeams()));
+app.get('/api/snyk/alerts', snykRoute(() => snyk().alerts()));
+app.post('/api/snyk/alerts/test', demoOff('test des alertes Teams désactivé'), snykRoute(() => snyk().testTeams()));
 
 /* Webhook Snyk (appli hebergee, URL https publique). Signature HMAC verifiee sur le corps brut ;
  * un project_snapshot d'un projet suivi declenche une collecte (regroupee sur 60 s). */
 app.post('/api/snyk/webhook', demoOff('webhook Snyk désactivé'), (req, res) => {
-  const result = snyk.handleWebhook({ rawBody: req.rawBody, headers: req.headers });
+  const result = snyk().handleWebhook({ rawBody: req.rawBody, headers: req.headers });
   res.status(result.status).json(result.body);
 });
 
 /* Masquage local (Snyk n'est pas modifie). Corps : { reason, author, expiresAt? } / { author }. */
-app.get('/api/snyk/masks', snykRoute((req) => snyk.masks(req.query)));
-app.put('/api/snyk/issues/:id/mask', snykRoute((req) => snyk.mask(req.params.id, req.body)));
-app.delete('/api/snyk/issues/:id/mask', snykRoute((req) => snyk.unmask(req.params.id, req.body)));
+app.get('/api/snyk/masks', snykRoute((req) => snyk().masks(req.query)));
+app.put('/api/snyk/issues/:id/mask', snykRoute((req) => snyk().mask(req.params.id, req.body)));
+app.delete('/api/snyk/issues/:id/mask', snykRoute((req) => snyk().unmask(req.params.id, req.body)));
 
 /** Bouton "Rafraichir" de l'onglet : meme niveau de confiance que les autres actions de l'UI,
  *  avec un delai minimal entre deux collectes (manualCooldownMs). */
-app.post('/api/snyk/refresh', demoOff('collecte Snyk désactivée'), snykRoute(async () => publicCollect(await snyk.collect('manual'))));
+app.post('/api/snyk/refresh', demoOff('collecte Snyk désactivée'), snykRoute(async () => publicCollect(await snyk().collect('manual'))));
 
 /** Cron externe (appli hebergee) : `Authorization: Bearer <SNYK_COLLECT_SECRET>`.
  *  Desactivee tant que SNYK_COLLECT_SECRET n'est pas defini. */
 app.post('/api/snyk/collect', demoOff('collecte Snyk désactivée'), async (req, res) => {
-  if (!snyk.cronEnabled) return res.status(404).json({ error: 'Route desactivee : SNYK_COLLECT_SECRET non defini' });
+  if (!snyk().cronEnabled) return res.status(404).json({ error: 'Route desactivee : SNYK_COLLECT_SECRET non defini' });
   const header = String(req.get('authorization') ?? '');
   const provided = header.startsWith('Bearer ') ? header.slice(7) : undefined;
-  if (!snyk.verifyCollectSecret(provided)) return res.status(401).json({ error: 'Secret invalide' });
+  if (!snyk().verifyCollectSecret(provided)) return res.status(401).json({ error: 'Secret invalide' });
   try {
-    res.json(publicCollect(await snyk.collect('cron')));
+    res.json(publicCollect(await snyk().collect('cron')));
   } catch (error) {
     sendSnykError(res, error);
   }
@@ -392,5 +414,5 @@ export const server = app.listen(config.port, () => {
     console.log(`  [${issue.level === 'error' ? 'ERREUR' : 'info'}] ${issue.message}`);
   }
   console.log('');
-  if (!config.mock) snyk.start();
+  if (!config.mock) snyk().start();
 });

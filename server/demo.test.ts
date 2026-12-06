@@ -26,6 +26,7 @@ const realFetch = globalThis.fetch;
 
 const { config } = await import('./config.js');
 const { blockedCalls, DemoBlockedError } = await import('./demo.js');
+const { sessionMiddleware, sessionState, sessionCount } = await import('./session.js');
 const { server } = (await import('./index.js')) as { server: Server };
 
 let base = '';
@@ -47,21 +48,26 @@ async function until(check: () => Promise<boolean>, timeoutMs = 60_000) {
   }
 }
 
-async function call(method: string, path: string, body?: unknown) {
-  const res = await realFetch(`${base}${path}`, {
-    method,
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await res.text();
-  let json: any = null;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    /* corps non JSON (image, texte) */
-  }
-  return { status: res.status, json };
+/** Un visiteur : garde le cookie de session que le serveur lui donne. */
+function visitor() {
+  let cookie = '';
+  return async function call(method: string, path: string, body?: unknown) {
+    const headers: Record<string, string> = body === undefined ? {} : { 'Content-Type': 'application/json' };
+    if (cookie) headers.Cookie = cookie;
+    const res = await realFetch(`${base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const set = res.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0]!;
+    const text = await res.text();
+    let json: any = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      /* corps non JSON (image, texte) */
+    }
+    return { status: res.status, json, cookie };
+  };
 }
+const call = visitor();
 
 describe('mode demo', () => {
   it('implique le mock et ignore les variables sensibles', () => {
@@ -132,6 +138,45 @@ describe('mode demo', () => {
     assert.deepEqual(blockedCalls(), []);
   });
 
+  it('isole l\'etat de chaque visiteur et repart a neuf au reset', async () => {
+    const a = visitor();
+    const b = visitor();
+    const groupCount = async (call: ReturnType<typeof visitor>) => (await call('GET', '/api/config/overview?refresh=1')).json.groups.length;
+    const first = await a('GET', '/api/status');
+    assert.match(first.cookie, /^cockpit_sid=[0-9a-f-]{36}$/);
+    const initial = await groupCount(a);
+    assert.equal(await groupCount(b), initial);
+
+    // A supprime un groupe de librairie : B ne voit rien.
+    const overview = await a('GET', '/api/config/overview');
+    const legacy = overview.json.groups.find((g: { usedBy: unknown[] }) => !g.usedBy.length);
+    const plan = await a('POST', '/api/config/plan', { intent: { op: 'deleteGroup', groupId: legacy.id } });
+    assert.equal((await a('POST', '/api/config/apply', { plan: plan.json })).status, 200);
+    assert.equal(await groupCount(a), initial - 1);
+    assert.equal(await groupCount(b), initial);
+
+    // A lance une livraison et une relance TNR : B reste au repos.
+    const catalog = await a('GET', '/api/catalog');
+    await a('POST', '/api/deploy', { version: catalog.json.defaultVersion, brandKeys: [config.brands[0].key] });
+    assert.equal((await a('GET', '/api/run')).json.state, 'running');
+    assert.equal((await b('GET', '/api/run')).json.state, 'idle');
+    await a('POST', '/api/deploy/abort', {});
+    const tnr = await a('GET', '/api/tnr/overview');
+    const label = tnr.json.pipelines[0].label;
+    assert.equal((await a('POST', `/api/tnr/pipelines/${label}/run`, { confirm: label })).status, 200);
+    const running = async (call: ReturnType<typeof visitor>) => !!(await call('GET', '/api/tnr/overview?refresh=1')).json.pipelines[0].running;
+    assert.equal(await running(a), true);
+    assert.equal(await running(b), false);
+
+    // Reset : nouveau cookie, etat neuf.
+    const reset = await a('POST', '/api/demo/reset', {});
+    assert.equal(reset.status, 200);
+    assert.notEqual(reset.cookie, first.cookie);
+    assert.equal(await groupCount(a), initial);
+    assert.equal((await a('GET', '/api/run')).json.state, 'idle');
+    assert.deepEqual(blockedCalls(), []);
+  });
+
   it('refuse fetch, http, child_process et les ecritures disque, y compris via un import nomme', async () => {
     await assert.rejects(globalThis.fetch('https://example.com/'), DemoBlockedError);
     const https = await import('node:https');
@@ -143,5 +188,35 @@ describe('mode demo', () => {
     assert.throws(() => fs.writeFileSync('demo-interdit.txt', 'x'), DemoBlockedError);
     await assert.rejects(fs.promises.mkdir('demo-interdit'), DemoBlockedError);
     assert.ok(blockedCalls().length >= 6);
+  });
+
+  // En dernier : le plafond de 2 sessions evince aussi celles des visiteurs des tests precedents.
+  it('expire les sessions inactives et plafonne leur nombre', () => {
+    let t = 1_000_000;
+    const middleware = sessionMiddleware({ idleMs: 1000, maxSessions: 2, now: () => t });
+    const counter = sessionState(() => ({ n: 0 }));
+    /** Une requete : renvoie le compteur de la session et le cookie pose (ou celui envoye). */
+    const hit = (cookie = '') => {
+      let set = '';
+      let n = -1;
+      const res = { append: (_: string, value: string) => (set = value.split(';')[0]!) };
+      middleware({ headers: { cookie }, secure: false } as any, res as any, () => (n = ++counter().n));
+      return { cookie: set || cookie, n };
+    };
+    const a = hit();
+    assert.equal(hit(a.cookie).n, 2, 'meme session : meme etat');
+    const b = hit();
+    assert.equal(b.n, 1, 'nouvelle session : etat neuf');
+    hit(a.cookie); // a redevient la plus recente
+    hit(); // 3e session : b, la plus ancienne, est evincee
+    assert.equal(hit(b.cookie).n, 1, 'b evincee : repart a neuf');
+    assert.ok(sessionCount() <= 2);
+    const e = hit();
+    assert.equal(hit(e.cookie).n, 2);
+    t += 5000; // au-dela de idleMs
+    const again = hit(e.cookie);
+    assert.equal(again.n, 1, 'e expiree : repart a neuf');
+    assert.equal(again.cookie, e.cookie, 'meme identifiant : les requetes paralleles restent ensemble');
+    assert.equal(hit('cockpit_sid=pas-un-uuid').n, 1, 'cookie invalide : nouvelle session');
   });
 });

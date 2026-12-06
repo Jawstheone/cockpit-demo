@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { config, ROOT } from './config.js';
 import { pingOnce } from './health.js';
+import { sessionState } from './session.js';
 import { activityLog, azureStatus, getSite, restartSite, siteLogs } from './arm.js';
 
 const H = config.health;
@@ -202,7 +203,8 @@ export async function getLogs(envKey, brandKey) {
 /* Redemarrage                                                         */
 /* ------------------------------------------------------------------ */
 
-let job = null;
+/** Redemarrage en cours : par session en demo (server/session.js). */
+const S = sessionState(() => ({ job: null }));
 
 function audit(details) {
   // Demo : rien n'est ecrit sur le disque de l'instance publique.
@@ -216,7 +218,7 @@ function audit(details) {
 }
 
 export function getJob() {
-  return job;
+  return S().job;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -226,7 +228,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * onlyKo : verifie d'abord et ne redemarre que celles qui ne repondent pas.
  */
 export function startRestart({ targets: wanted, onlyKo = false } = {}) {
-  if (job?.state === 'running') throw new MonitorError('Un redémarrage est déjà en cours.', 409);
+  if (S().job?.state === 'running') throw new MonitorError('Un redémarrage est déjà en cours.', 409);
   if (!Array.isArray(wanted) || !wanted.length) throw new MonitorError('Aucune app choisie.');
   const targets = wanted.map((w) => target(w.env, w.brandKey));
   const refused = targets.filter((t) => !t.canRestart);
@@ -241,7 +243,7 @@ export function startRestart({ targets: wanted, onlyKo = false } = {}) {
     if (!byApp.has(id)) byApp.set(id, t);
   }
 
-  job = {
+  S().job = {
     id: Date.now().toString(36),
     state: 'running',
     onlyKo,
@@ -259,7 +261,7 @@ export function startRestart({ targets: wanted, onlyKo = false } = {}) {
       _t: t,
     })),
   };
-  const current = job;
+  const current = S().job;
   run(current).catch((error) => {
     current.state = 'finished';
     current.endedAt = new Date().toISOString();
@@ -271,7 +273,7 @@ export function startRestart({ targets: wanted, onlyKo = false } = {}) {
   return publicJob(current);
 }
 
-export function publicJob(j = job) {
+export function publicJob(j = S().job) {
   if (!j) return null;
   return { ...j, items: j.items.map(({ _t, ...rest }) => rest) };
 }

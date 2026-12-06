@@ -6,6 +6,7 @@
  */
 import { config } from './config.js';
 import { normalizeStageName } from './azure.js';
+import { sessionState } from './session.js';
 
 export const GUARD_NO_APPROVALS = true;
 export const GUARD_LIBRARY = true;
@@ -39,11 +40,18 @@ const STAGE_NAMES = [
   PROD,
 ];
 
-const store = new Map(); // releaseId -> release
-let nextId = 1000;
+/** Etat du faux Azure : par session en demo (server/session.js), chaque visiteur a ses releases et ses librairies. */
+const S = sessionState(() => ({
+  store: new Map(), // releaseId -> release
+  nextId: 1000,
+  releasesByDefinition: new Map(),
+  groups: new Map(),
+  definitions: new Map(),
+  groupSeq: 500,
+}));
 
 function buildRelease(definitionId, version, index) {
-  const id = nextId++;
+  const id = S().nextId++;
   const createdOn = new Date(Date.now() - index * 36e5 * 6).toISOString();
   const release = {
     id,
@@ -72,43 +80,42 @@ function buildRelease(definitionId, version, index) {
     _links: { web: { href: `https://dev.azure.com/mock/_releaseProgress?releaseId=${id}` } },
     _mock: { definitionId, version, index },
   };
-  store.set(id, release);
+  S().store.set(id, release);
   return release;
 }
 
-const releasesByDefinition = new Map();
 function releasesFor(definitionId) {
-  if (!releasesByDefinition.has(definitionId)) {
-    releasesByDefinition.set(
+  if (!S().releasesByDefinition.has(definitionId)) {
+    S().releasesByDefinition.set(
       definitionId,
       VERSIONS.map((version, index) => buildRelease(definitionId, version, index)),
     );
   }
-  return releasesByDefinition.get(definitionId);
+  return S().releasesByDefinition.get(definitionId);
 }
 
 export { normalizeStageName, findStage, releaseVersion, releaseWebUrl, AzureError } from './azure.js';
 
 export async function listReleaseDefinitions() {
   ensureLibrary();
-  return [...definitions.values()].map(clone);
+  return [...S().definitions.values()].map(clone);
 }
 
 export async function getReleaseDefinition(definitionId) {
   await delay(80);
   ensureLibrary();
-  const definition = definitions.get(Number(definitionId));
+  const definition = S().definitions.get(Number(definitionId));
   return definition ? clone(definition) : null;
 }
 
 export async function updateReleaseDefinition(definition) {
   await delay(150);
   ensureLibrary();
-  const current = definitions.get(definition.id);
+  const current = S().definitions.get(definition.id);
   if (!current) throw new Error(`Definition ${definition.id} introuvable (mock)`);
   if (definition.revision !== current.revision) throw new Error('Revision obsolete (mock)');
   const saved = { ...clone(definition), revision: current.revision + 1, modifiedOn: now() };
-  definitions.set(definition.id, saved);
+  S().definitions.set(definition.id, saved);
   return clone(saved);
 }
 
@@ -130,16 +137,13 @@ export async function createRelease(body, allStageNames) {
    les anciens groupes existent encore sans etre lies. Production n'est pas
    decoupee : c'est le cas a traiter par le split. */
 
-const groups = new Map();
-const definitions = new Map();
-let groupSeq = 500;
 
 function now() {
   return new Date().toISOString();
 }
 
 function makeGroup(name, description, variables) {
-  const id = groupSeq++;
+  const id = S().groupSeq++;
   const group = {
     id,
     name,
@@ -155,7 +159,7 @@ function makeGroup(name, description, variables) {
       { name, description, projectReference: { id: 'mock-project-id', name: config.azure.project || 'Mock' } },
     ],
   };
-  groups.set(id, group);
+  S().groups.set(id, group);
   return group;
 }
 
@@ -185,7 +189,7 @@ function brandValues(env, brand, index) {
 }
 
 function ensureLibrary() {
-  if (definitions.size) return;
+  if (S().definitions.size) return;
   const prefix = config.library.groupPrefix;
   const links = new Map(); // `${brandKey}|${stage}` -> ids
 
@@ -206,7 +210,7 @@ function ensureLibrary() {
   }
 
   for (const brand of config.brands) {
-    definitions.set(brand.definitionId, {
+    S().definitions.set(brand.definitionId, {
       id: brand.definitionId,
       name: brand.pipeline ?? `SitesFront-${brand.key.toUpperCase()}-WebApp-CD`,
       revision: 42,
@@ -238,13 +242,13 @@ function ensureLibrary() {
 export async function listVariableGroups() {
   await delay(120);
   ensureLibrary();
-  return [...groups.values()].filter((g) => g.name.startsWith(config.library.groupPrefix)).map(clone);
+  return [...S().groups.values()].filter((g) => g.name.startsWith(config.library.groupPrefix)).map(clone);
 }
 
 export async function getVariableGroup(groupId) {
   await delay(40);
   ensureLibrary();
-  const group = groups.get(Number(groupId));
+  const group = S().groups.get(Number(groupId));
   return group ? clone(group) : null;
 }
 
@@ -258,7 +262,7 @@ export async function addVariableGroup(body) {
   await delay(150);
   ensureLibrary();
   assertMockGuard(body?.name, body);
-  if ([...groups.values()].some((g) => g.name === body.name)) throw new Error(`Le groupe ${body.name} existe deja (mock)`);
+  if ([...S().groups.values()].some((g) => g.name === body.name)) throw new Error(`Le groupe ${body.name} existe deja (mock)`);
   const values = Object.fromEntries(Object.entries(body.variables).map(([k, v]) => [k, v.value]));
   const group = makeGroup(body.name, body.description, values);
   group.modifiedOn = now();
@@ -268,11 +272,11 @@ export async function addVariableGroup(body) {
 export async function updateVariableGroup(groupId, body) {
   await delay(150);
   ensureLibrary();
-  const current = groups.get(Number(groupId));
+  const current = S().groups.get(Number(groupId));
   if (!current) throw new Error(`Groupe ${groupId} introuvable (mock)`);
   assertMockGuard(body?.name, body);
   const saved = { ...current, ...clone(body), id: current.id, modifiedOn: now(), modifiedBy: { displayName: 'Mock' } };
-  groups.set(current.id, saved);
+  S().groups.set(current.id, saved);
   return clone(saved);
 }
 
@@ -280,7 +284,7 @@ export async function deleteVariableGroup(groupId, groupName) {
   await delay(150);
   ensureLibrary();
   assertMockGuard(groupName);
-  groups.delete(Number(groupId));
+  S().groups.delete(Number(groupId));
   return null;
 }
 
@@ -295,7 +299,7 @@ export async function listReleases(definitionId) {
 
 export async function getRelease(releaseId) {
   await delay(60);
-  const release = store.get(releaseId);
+  const release = S().store.get(releaseId);
   if (!release) throw new Error(`Release ${releaseId} introuvable (mock)`);
   const running = release._mock.deployStartedAt;
   if (running) {
@@ -312,7 +316,7 @@ export async function getRelease(releaseId) {
 
 export async function deployStage(releaseId, environmentId) {
   await delay(200);
-  const release = store.get(releaseId);
+  const release = S().store.get(releaseId);
   if (!release) throw new Error(`Release ${releaseId} introuvable (mock)`);
   release._mock.deployStartedAt = Date.now();
   const env = release.environments.find((e) => e.id === environmentId);
@@ -323,7 +327,7 @@ export async function deployStage(releaseId, environmentId) {
 export async function listPendingApprovals(releaseIds = []) {
   // Simule l'approbation prod-swap qui se declenche apres la pre-prod.
   return releaseIds
-    .map((id) => store.get(id))
+    .map((id) => S().store.get(id))
     .filter((r) => r?._mock?.deployStartedAt && Date.now() - r._mock.deployStartedAt > 15_000)
     .map((r) => ({
       id: r.id * 3,
