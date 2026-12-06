@@ -158,7 +158,7 @@ export function BrandTable({ rows, onOpenOne }: Props) {
                 </td>
 
                 <td className="actions">
-                  {(run?.webUrl ?? candidate?.webUrl) && (
+                  {safeHref(run?.webUrl ?? candidate?.webUrl) && (
                     <a
                       className="btn btn--ghost btn--sm"
                       href={safeHref(run?.webUrl ?? candidate!.webUrl)}

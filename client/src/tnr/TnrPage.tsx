@@ -71,7 +71,7 @@ export function TnrPage() {
         <div className="banner banner--info tnr-launched" role="status">
           <span>
             {tr(`${launched.label} relancé : run`, `${launched.label} re-run: run`)}{' '}
-            {launched.webUrl ? (
+            {safeHref(launched.webUrl) ? (
               <a href={safeHref(launched.webUrl)} target="_blank" rel="noreferrer">
                 #{launched.buildNumber} ↗
               </a>
@@ -160,7 +160,7 @@ function Card({ card, onErrors, onRelaunch }: { card: PipelineCard; onErrors: (b
                 {tr('Relancer', 'Re-run')}
               </button>
             )}
-            {last && (
+            {last && safeHref(last.testsUrl ?? last.webUrl) && (
               <a className="btn btn--ghost btn--sm" href={safeHref(last.testsUrl ?? last.webUrl)} target="_blank" rel="noreferrer">
                 {tr('Ouvrir dans Azure', 'Open in Azure')} ↗
               </a>

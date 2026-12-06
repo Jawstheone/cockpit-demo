@@ -858,9 +858,11 @@ export function SnykPage() {
                           {p.masked} · {p.ignored}
                         </td>
                         <td className="num">
-                          <a className="linkish linkish--inline" href={safeHref(p.url)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={tr('Ouvrir dans Snyk', 'Open in Snyk')}>
-                            Snyk ↗
-                          </a>
+                          {safeHref(p.url) && (
+                            <a className="linkish linkish--inline" href={safeHref(p.url)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={tr('Ouvrir dans Snyk', 'Open in Snyk')}>
+                              Snyk ↗
+                            </a>
+                          )}
                         </td>
                       </tr>
                     ))

@@ -68,8 +68,8 @@ export function FailuresDialog({ buildId, label, onClose }: { buildId: number; l
         onClose={prompting ? () => undefined : onClose}
       wide
       footer={
-        data?.build.webUrl && (
-          <a className="btn btn--ghost btn--sm" href={safeHref(data.build.webUrl)} target="_blank" rel="noreferrer">
+        safeHref(data?.build.webUrl) && (
+          <a className="btn btn--ghost btn--sm" href={safeHref(data?.build.webUrl)} target="_blank" rel="noreferrer">
             {tr('Ouvrir le run dans Azure', 'Open the run in Azure')} ↗
           </a>
         )
@@ -161,7 +161,7 @@ export function FailuresDialog({ buildId, label, onClose }: { buildId: number; l
               <ul className="tnr-artifacts small">
                 {data.artifacts.map((a) => (
                   <li key={a.name}>
-                    {a.webUrl ? (
+                    {safeHref(a.webUrl) ? (
                       <a href={safeHref(a.webUrl)} target="_blank" rel="noreferrer">
                         {a.name} ↗
                       </a>
@@ -364,7 +364,7 @@ function Step({ step, buildId }: { step: StepView; buildId: number }) {
             {loading ? tr('Lecture…', 'Loading…') : tr('Log complet', 'Full log')}
           </button>
         )}
-        {step.webUrl && (
+        {safeHref(step.webUrl) && (
           <a className="btn btn--ghost btn--sm" href={safeHref(step.webUrl)} target="_blank" rel="noreferrer">
             {tr('Log dans Azure', 'Log in Azure')} ↗
           </a>
